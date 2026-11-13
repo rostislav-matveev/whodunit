@@ -1,3 +1,11 @@
+################################################################################
+### setup logging
+import logging
+
+msg = logging.getLogger(__name__)
+msg.setLevel(logging.INFO)
+
+################################################################################
 """Prompt templates with partial filling of format fields."""
 
 import re

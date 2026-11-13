@@ -5,6 +5,29 @@ build/
 dist/
 wheels/
 *.egg-info
+*.so
+
+# Tool caches and reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.ipynb_checkpoints/
 
 # Virtual environments
 .venv
+
+# Secrets
+.env
+
+# Editor backup and autosave files
+*~
+\#*\#
+
+# Private and temporary files
+Private/
+[tT][mM][pP]*

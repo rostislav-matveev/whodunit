@@ -7,7 +7,9 @@ authors = [
     { name = "rostislav-matveev", email = "rostislav.matveev@googlemail.com" }
 ]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "python-dotenv>=1.2.4",
+]
 
 [project.scripts]
 project = "project:main"
