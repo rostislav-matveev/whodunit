@@ -2,8 +2,8 @@
 ### setup logging
 import logging
 
-msg = logging.getLogger(__name__)
-msg.setLevel(logging.INFO)
+_msg = logging.getLogger(__name__)
+_msg.setLevel(logging.INFO)
 
 ################################################################################
 """Prompt templates with partial filling of format fields."""
