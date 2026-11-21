@@ -1,7 +1,7 @@
 [project]
-name = "project"
+name = "hi"
 version = "0.1.0"
-description = "Add your description here"
+description = "Whodunit: investigate historical mysteries with a RAG operative"
 readme = "README.md"
 authors = [
     { name = "rostislav-matveev", email = "rostislav.matveev@googlemail.com" }
@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-project = "project:main"
+hi = "hi:main"
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]

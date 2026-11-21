@@ -31,3 +31,6 @@ htmlcov/
 # Private and temporary files
 Private/
 [tT][mM][pP]*
+
+# Generated data: chunks, vector index
+data/

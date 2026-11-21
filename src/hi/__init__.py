@@ -1,6 +1,6 @@
 ################################################################################
 ### Setup logging
-PROJECT_NAME = "STUB"
+PROJECT_NAME = "Whodunit"
 
 import logging 
 _logFormatter = logging.Formatter( "[%(levelname)-1.1s]:"
@@ -34,4 +34,4 @@ _msg.setLevel(logging.INFO)
 
 
 def main() -> None:
-    print("Hello from project!")
+    print("Hello from hi!")

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from project.prompts import PromptTemplate
+from hi.prompts import PromptTemplate
 
 
 # --- creation ---
