@@ -84,10 +84,33 @@ Geri, Uffizi).
 
 #### Article file
 
-`cases/mona_lisa/sources/real/<id>.md`: YAML front matter (`id`, source,
-newspaper, title, date, page, URL, `lang`) with the cleaned text, and the
-raw OCR window kept alongside for verification. The front matter is the
-single source of truth for metadata.
+Raw OCR and cleaned articles are **separate files**, because one page can
+hold several articles:
+
+```
+cases/mona_lisa/sources/
+    raw/<page_key>.txt      page OCR exactly as pulled, write-once
+                            (page_key = archive + page ID,
+                             e.g. loc-sn83030214-1911-08-23-p1)
+    real/<id>.md            front matter + cleaned article
+```
+
+Article front matter: `id`, source, newspaper, title, date, page, URL,
+`lang`, plus
+
+```yaml
+raw: raw/loc-sn83030214-1911-08-23-p1.txt
+span: [10234, 14870]        # where the article sits in the raw page OCR
+printings: [...]            # other printings after deduplication
+```
+
+The front matter is the single source of truth for metadata. The span
+comes from the fuzzy alignment of the extracted article with the page
+OCR; the fuzzy check compares the cleaned article with `raw[span]` (the
+±2.5k-token window is only what the LLM receives). Only the canonical
+printing's raw page is needed; other printings are listed by metadata.
+Raw pages without an accepted article are not kept (size: about 50–100
+KB per page).
 
 #### Deduplication
 
@@ -102,8 +125,9 @@ The ID is a hash of where the document came from, not of its current
 wording, so it survives re-cleaning, manual fixes and rewrites of planted
 documents.
 
-- **Real articles**: SHA-256 of source metadata (archive, newspaper,
-  date, page) + the raw OCR as pulled from the archive; for merged
+- **Real articles**: SHA-256 of source metadata (archive, `page_key`) +
+  the raw page OCR as pulled from the archive + the start of the
+  article's `span` (several articles can share a page); for merged
   stories, of the canonical printing.
 - **Planted documents**: SHA-256 of `planted` + the internal name
   (`P1`…`P4`). Front matter uses names (`requires: [P1]`); the index
@@ -516,7 +540,8 @@ cases/mona_lisa/
     case.yaml               briefing, in-world date, cut-off
     answer_key.yaml         the solution; loaded only by output_guard and judge
     gated_terms.yaml        gated entities with variants
-    sources/real/<id>.md    cleaned articles with front matter, raw OCR alongside
+    sources/raw/<page_key>.txt  raw page OCR, write-once
+    sources/real/<id>.md    cleaned articles with front matter (raw file + span)
     sources/planted/<name>.md
 data/                       generated, ignored
     index/                  embeddings.npy, chunks.jsonl, articles.jsonl, meta.json
