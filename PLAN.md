@@ -44,15 +44,50 @@ from evidence, we plant a chain of reconstructed documents (below).
 
 ### Real documents
 
-- Cut-off: **before about 10 December 1913**. Nothing later goes in,
-  including retrospectives.
+- Cut-off: **before about 10 December 1913** (search range 1911-08-21 →
+  1913-12-10). Nothing later goes in, including retrospectives.
+- **Multilingual**: mostly English press, some French press; planted
+  documents in French.
 - English: US newspapers from Chronicling America (Library of Congress,
   free API, no key).
-- French: newspapers from Gallica (BnF).
-- All 1911–1913 press is public domain, so the corpus can be committed
-  to the repository. Keep a source list (title, date, page, URL) in the
-  README.
-- Expect poor OCR in newspaper scans; budget time for cleaning.
+- French: newspapers from Gallica (BnF, SRU API).
+- All 1911–1913 press is public domain, so the articles (raw and cleaned
+  text) are committed to the repository. Keep a source list (title, date,
+  page, URL) in the README.
+- **No scans are stored.** We reuse the archives' own page-level OCR.
+- **Cut-out and cleaning in one LLM pass** (`openai/gpt-4.1-mini`,
+  temperature 0): from a ±2.5k-token window around keyword hits, extract
+  the relevant article(s) with headlines, correcting OCR errors only,
+  never adding or rephrasing. Each extracted paragraph must fuzzy-match
+  the raw OCR (`rapidfuzz`, threshold about 85); below it, the article is
+  flagged for manual review. Estimated cost: $2–10 for 450–1000 pages.
+- Distractors are welcome: the PI dismisses irrelevant articles. They also
+  make planted documents less conspicuous.
+- Expected size: about 1–5K chunks.
+
+#### Search keywords
+
+Hits are capped per keyword (about 30–40 pages). The theft group is
+reviewed manually; for the other groups, articles passing the fuzzy check
+are accepted automatically and only flagged ones are reviewed.
+
+| Group | English | French |
+|---|---|---|
+| The theft | Mona Lisa, Gioconda, La Joconde, Louvre + stolen/theft, Leonardo + stolen | Joconde, Louvre + vol |
+| False leads and people | Apollinaire, Picasso, Pieret, Iberian statuettes, Homolle, Lépine | the same names, statuettes ibériques |
+| Police methods | Bertillon, fingerprints + Paris | Bertillon, empreintes digitales |
+| Art crime | stolen painting, art thief, museum + theft | vol de tableau, cambriolage + musée |
+| Paris crime | Bonnot gang, apaches | bande à Bonnot, apaches |
+
+Never use answer-key terms as keywords (Peruggia/Perugia, Florence,
+Geri, Uffizi).
+
+#### Article file
+
+`cases/mona_lisa/sources/real/<id>.md`: YAML front matter (`id`, source,
+newspaper, title, date, page, URL, `lang`) with the cleaned text, and the
+raw OCR window kept alongside for verification. The front matter is the
+single source of truth for metadata.
 
 ### Planted documents
 
@@ -89,9 +124,12 @@ the previous one.
   languages.
 - **Check the period style** (terms, police procedure, dates) for
   anachronisms, and make sure nothing contradicts the real documents.
-- **Mark them openly**: `synthetic: true` in metadata, a separate folder,
-  a "reconstructed" badge on citations in the UI, a reveal at the end, and
-  a note in the README for the reviewer.
+- **Mark them openly**: `synthetic: true` in metadata, a separate folder
+  (`cases/mona_lisa/sources/planted/`), a "reconstructed" badge on
+  citations in the UI, a reveal at the end, and a note in the README for
+  the reviewer. Since all documents are shown as typeset text, the badge
+  is essential; a different style (e.g. typewriter type on plain paper
+  for police memos) helps too.
 
 #### Document metadata
 
@@ -104,6 +142,11 @@ unlock_terms: [...]     # answer-key terms this document makes usable in queries
 date: 1911-12-..
 source_label: "Reconstructed document"
 ```
+
+At index build, `doc_id`, `synthetic`, `requires`, `lang` and `date` are
+copied onto every chunk, so locks are a vectorised mask applied before
+ranking and a planted chunk can never lose its badge. A test checks that
+chunk metadata agrees with the front matter.
 
 ## Spoilers and the model's own knowledge
 
@@ -127,7 +170,11 @@ code where possible:
 
 1. **`search_case_file`** — hybrid retrieval over the corpus (embeddings +
    BM25), with filters by source, language and date; respects document
-   locks and query gating.
+   locks, dismissed documents and query gating. Returns **at most 3
+   articles**, ranked by their best chunk, with matching chunks
+   highlighted. The UI shows whole articles; the model gets a whole
+   article if under about 1,500 tokens, otherwise the matching chunks with
+   neighbours, headline and source, marked as truncated.
 2. **`casebook`** — add a conjecture, attach evidence for or against with
    citations, set status (open / supported / rejected); tracks discovered
    terms. Shown in the UI as an evidence board.
@@ -136,7 +183,13 @@ code where possible:
 4. **`timeline`** — build and order events from cited sources.
 5. **`check_quote`** — verify that a quotation appears in the cited
    document.
-6. Possibly **`map_places`** — plot addresses in Paris on a map.
+6. **`dismiss_document(doc_id, reason)`** / **`restore_document`** —
+   remove an article from future searches (same pre-ranking mask as
+   locks). Dismissed IDs and reasons live in the casebook. The PI uses a
+   button on each article card; the operative calls the tool only when the
+   PI asks. Already-cited articles stay citable. Dismissing a planted
+   document is allowed and always reversible.
+7. Possibly **`map_places`** — plot addresses in Paris on a map.
 
 ## Architecture
 
@@ -230,13 +283,84 @@ resumes the casebook, discovered terms and conversation.
 
 - **Query translation**: multi-query rewriting (witness and press wording
   varies), decomposition of conjectures into sub-questions, and
-  English↔French translation of queries.
+  English↔French translation of queries **at search time** (original +
+  French version in one cheap call). The corpus is not translated at
+  build time, so no translation can leak names or context into the index.
 - **Hybrid search**: the chain depends on exact names and numbers, which
   keyword search (BM25) finds and embedding search misses.
-- Embeddings: local Sentence Transformers as in Sprint 1, or
-  `qwen/qwen3-embedding-8b` via OpenRouter (undecided). Vector store
-  undecided (e.g. Chroma or FAISS).
-- Chunking: Docling, as in Sprint 1.
+- **Embeddings**: `Qwen/Qwen3-Embedding-0.6B`, local, via
+  sentence-transformers, normalised. Queries get an `Instruct: …\nQuery:`
+  prefix, documents none. Embedded text: metadata header (newspaper,
+  date, headline) + chunk.
+- **Store**: custom, no database (corpus is far below the ~10–20K chunks
+  where a vector DB pays off). NumPy matrix with brute-force cosine
+  search; `bm25s` + PyStemmer (English or French stemmer per article);
+  reciprocal rank fusion (k = 60). Locks and dismissed documents are
+  removed **before** ranking. Persisted in `data/index/`:
+  `embeddings.npy`, `chunks.jsonl`, `articles.jsonl`, `meta.json`
+  (embedding model name, dimension, build date); a mismatching model
+  fails loudly. Rebuildable at any time.
+- **Normaliser**: lowercase + accent stripping, shared by BM25 and query
+  gating, so both agree on what counts as a match. Answer-key terms are
+  listed in both languages where they differ (`glazier` / `vitrier`).
+- **Chunking**: Docling `HybridChunker` with the Qwen3 tokenizer,
+  `max_tokens=500`, `merge_peers=True`, no overlap.
+
+## Corpus side tool
+
+A small Streamlit app, `src/hi/corpus/app.py`, run with `streamlit run`,
+kept simple and minimal. All parameters above (keywords, dates, models,
+chunker, thresholds) are hardcoded. One page, three steps:
+
+1. **Fetch**: search Chronicling America and Gallica with the keyword
+   groups; show the hits to tick which to keep.
+2. **Extract and clean**: run the LLM pass; show the raw window beside
+   the cleaned article with its match score; accept, edit or reject.
+   Accepted articles are written to `cases/mona_lisa/sources/real/`.
+3. **Build index**: one button, writes `data/index/`.
+
+New dependencies: `docling`, `sentence-transformers`, `bm25s`,
+`PyStemmer`, `rapidfuzz`, `streamlit`.
+
+## Implementation steps
+
+Thin end-to-end slice first, then deepen.
+
+**Phase A: thin slice (about 6–8 h)**
+
+1. Foundations: dependencies, `llm.py` (OpenRouter `ChatOpenAI` factory
+   from `Models`), cost tracking from `usage_metadata` and `Pricing`,
+   smoke test.
+2. Mini-corpus: 10–15 Chronicling America articles, a draft of P1.
+3. Indexing and retrieval: side tool, chunking, embeddings, BM25,
+   fusion; locks and gating as pure functions with unit tests.
+4. Operative and minimal graph: `search_case_file`, basic `casebook`,
+   gating middleware, `input_guard → operative → output_guard`
+   (deterministic checks), in-memory checkpointer.
+5. Minimal Streamlit UI: chat, sources, model and cost in the sidebar.
+
+**Phase B: the case (about 6–8 h)**
+
+6. Fact research and answer key (`case.yaml`, `answer_key.yaml`), with a
+   fixed time budget.
+7. Full corpus: all keyword groups, French press, cut-off check.
+8. Planted documents P1–P4 and a false lead; leak and reachability tests.
+
+**Phase C: depth and requirements (about 6–8 h)**
+
+9. Remaining tools: `archive_search`, `timeline`, `check_quote`,
+   `dismiss_document`.
+10. Query translation (multi-query, decomposition, English↔French).
+11. Router and modes, `verdict` judge, hints, LLM output guard,
+    interrupts for lead approval.
+12. UI: evidence board, timeline, graph picture, export, paper styling,
+    "Always translate" switch.
+
+**Phase D: polish (about 3 h)**
+
+13. Evaluation suite and security tests; README with source list and
+    planted-document note.
+14. Optional: voice input, SQLite checkpointer.
 
 ## Interaction design
 
@@ -265,6 +389,11 @@ resumes the casebook, discovered terms and conversation.
 
 - Chat with the operative; sources shown with each answer, reconstructed
   documents badged.
+- Articles shown as OCR text on an old yellowed, crumpled paper
+  background in a period-looking font, with matching chunks highlighted.
+- **"Always translate" switch**: shows French documents in English
+  (translated on demand, cached). Off: the PI reads French or asks for
+  translations one by one.
 - Evidence board (casebook), timeline, tool-call results, progress
   indicators for retrieval and archive calls.
 - Sidebar: model choice, temperature and reasoning level (from
@@ -328,11 +457,12 @@ Transcription options:
 
 ## Open decisions
 
-- Vector store and embedding model.
 - Casebook persistence: session only, or saved per investigation
   (checkpointer type: in-memory or SQLite).
 - How proactive the operative is.
 - Exact cut-off date and how much French material to include.
+- French quality of `gpt-4.1-mini` cleaning: test on 3–4 Gallica pages
+  first; fall back to `mistralai/mistral-large-4-0` if weak.
 
 ---
 
