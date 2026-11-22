@@ -545,7 +545,8 @@ cases/mona_lisa/
     sources/planted/<name>.md
 data/                       generated, ignored
     index/                  embeddings.npy, chunks.jsonl, articles.jsonl, meta.json
-    rendered/               HTML documents served to browser tabs
+static/rendered/            HTML documents served to browser tabs (generated, ignored)
+.streamlit/config.toml      enableStaticServing, server.address
 src/hi/
     __init__.py, prompts.py, models.py
     llm.py                  ChatOpenAI factory for OpenRouter, cost tracking
@@ -554,7 +555,7 @@ src/hi/
     retrieval/              normaliser, chunking, embeddings, BM25, store, fusion, locks
     tools/                  search_case_file, casebook tools, later archive_search etc.
     agent/                  state, middleware, guards, operative, outer graph
-    ui/                     Streamlit pages, render_document, document server
+    ui/                     Streamlit pages, render_document
 app.py                      main Streamlit entry point (`uv run streamlit run app.py`)
 tests/
 ```
@@ -664,12 +665,16 @@ holds the conversation and casebook, `session_state` only UI state
 Documents open read-only as plain, self-contained HTML in a new tab
 (`target="_blank"`); everything actionable stays in Streamlit.
 
-- **Serving**: a tiny `http.server` in a background thread, started once
-  via `st.cache_resource`, bound to `127.0.0.1`, serving `data/rendered/`
-  on its own port. **Pending a check in Step 5**: if Streamlit's static
-  file serving delivers HTML as `text/html` (likely it sends `text/plain`
-  for anything but images, fonts, PDFs), use that instead. `file://` and
-  `data:` links do not work.
+- **Serving**: Streamlit's own static file serving
+  (`server.enableStaticServing = true` in `.streamlit/config.toml`).
+  Checked with Streamlit 1.67.0: files in `static/` next to the main
+  script are served at `app/static/...` as `text/html; charset=utf-8`,
+  including files written after the server started and files in
+  subfolders; missing files give 404. So rendered documents go to
+  `static/rendered/<id>.html` (gitignored), linked as
+  `app/static/rendered/<id>.html`. No separate server needed. Set
+  `server.address = "localhost"` so the files are not reachable from the
+  network. `file://` and `data:` links do not work.
 - **Render on retrieval**: a document's HTML is written only when a
   search returns it in this investigation, so locked documents never
   exist as files. File names are document hashes, which cannot be
