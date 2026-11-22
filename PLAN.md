@@ -138,6 +138,94 @@ code where possible:
    document.
 6. Possibly **`map_places`** — plot addresses in Paris on a map.
 
+## Architecture
+
+LangGraph, which LangChain v1 already runs on: an outer `StateGraph` for
+the deterministic steps, with the operative as one node built with
+`create_agent`.
+
+### Outer graph
+
+```
+START → input_guard ──blocked──→ refuse → END
+             │
+             ▼
+          router ──verdict──→ judge → END
+             │
+             ▼
+   operative  (create_agent + middleware)
+             │
+             ▼
+       output_guard ──fails, attempts < 2──→ operative
+             │      ──fails, attempts ≥ 2──→ safe_fallback → END
+             ▼
+            END
+```
+
+- **`input_guard`**: topic validation and prompt-injection screening of
+  the PI's message, cheap deterministic checks first.
+- **`router`**: picks the mode (below).
+- **`operative`**: the agent with tools; its own loop of model and tool
+  calls runs inside this node.
+- **`output_guard`**: spoiler check (undiscovered answer-key terms) and
+  grounding check (claims cite documents). A failing reply goes back to
+  the operative with feedback; after two failed attempts, a safe
+  fallback reply is used instead.
+- **`judge`**: grades the casebook against the answer key.
+
+### Middleware inside the operative
+
+Middleware hooks run at fixed points of the agent's loop on every step,
+whatever the model decides:
+
+- `wrap_tool_call`: query gating and document locks for `search_case_file`
+  and `archive_search`; cleaning tool results of text that could act as
+  injected instructions.
+- `@dynamic_prompt`: system prompt chosen by mode, with the active
+  conjecture filled in.
+- `HumanInTheLoopMiddleware` or graph interrupts: PI approval before the
+  operative follows a lead.
+- A limit on tool calls per turn.
+
+Rule of thumb: middleware for checks inside the operative's turn; graph
+nodes for steps before or after the turn and for anything that needs
+data the operative must not see.
+
+### Modes
+
+- **`explore`**: canvass the sources, propose leads.
+- **`pursue`**: work on the active conjecture: decompose it into
+  sub-questions, gather evidence for and against, propose a status.
+- **`verdict`**: the judge compares the casebook with the answer key.
+
+The conjecture being pursued is data in the state, not a mode of its own.
+`explore` and `pursue` use the same operative with different prompts;
+only `verdict` needs its own branch.
+
+### State
+
+`messages`, `mode`, `active_conjecture`, `casebook`, `discovered_terms`,
+`retrieved_doc_ids`, `guard_attempts`, `costs`. The answer key is **not**
+part of the state; only `output_guard` and `judge` load it, so the
+operative can never see it.
+
+### Persistence
+
+A LangGraph checkpointer with one thread per investigation saves and
+resumes the casebook, discovered terms and conversation.
+
+### Things to watch
+
+- **Streaming versus the output guard**: a checked reply cannot be
+  streamed token by token. Show progress indicators while the operative
+  writes and the guard checks, then reveal the reply.
+- **Cost and latency**: run the deterministic term check first; call an
+  LLM check only when needed.
+- **Build order**: start with `input_guard → operative → output_guard`;
+  add the router, `verdict` and interrupts once retrieval and tools work.
+- Dependencies: `langgraph`, `langchain`, `langchain-openai` (OpenRouter
+  through its OpenAI-compatible API).
+
 ## Advanced RAG
 
 - **Query translation**: multi-query rewriting (witness and press wording
@@ -189,6 +277,31 @@ code where possible:
   logging and monitoring.
 - **Hard**: hybrid search; RAG evaluation (below); multi-language support
   (English/French).
+- **Voice input (optional, undecided)**: see below.
+
+### Voice input
+
+The PI records a message, a separate model transcribes it, the PI edits
+the transcript and sends it. This lives in the Streamlit layer, not in
+the graph or middleware:
+
+```
+st.audio_input → transcribe(audio) → editable text box → [Send] → graph
+```
+
+The graph receives ordinary text, so a transcript passes the same
+`input_guard` as typed text. A graph node with `interrupt()` would only
+make sense if the graph ran apart from the UI.
+
+Transcription options:
+
+- **OpenRouter**: no dedicated speech-to-text model among the allowed
+  models; send the audio to an audio-capable chat model with a "transcribe
+  verbatim, no commentary" prompt and low temperature. Candidates:
+  `google/gemini-2.5-flash-lite` (cheapest), `google/gemini-2.5-flash`,
+  `google/gemini-3.8-flash`, `openai/gpt-audio-mini`, `openai/gpt-audio`.
+- **Local**: `faster-whisper` (Whisper models): free and offline, but a
+  heavy dependency and slower without a GPU.
 
 ## Evaluation and tests
 
@@ -216,7 +329,8 @@ code where possible:
 ## Open decisions
 
 - Vector store and embedding model.
-- Casebook persistence: session only, or saved per investigation.
+- Casebook persistence: session only, or saved per investigation
+  (checkpointer type: in-memory or SQLite).
 - How proactive the operative is.
 - Exact cut-off date and how much French material to include.
 
