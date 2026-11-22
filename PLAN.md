@@ -89,6 +89,31 @@ newspaper, title, date, page, URL, `lang`) with the cleaned text, and the
 raw OCR window kept alongside for verification. The front matter is the
 single source of truth for metadata.
 
+#### Deduplication
+
+Syndicated wire stories (AP, United Press) ran word for word in many
+papers. The side tool detects copies (same text hash or fuzzy match on
+the opening paragraph) and merges them into one document with a list of
+printings; the earliest printing is canonical.
+
+#### Document IDs
+
+The ID is a hash of where the document came from, not of its current
+wording, so it survives re-cleaning, manual fixes and rewrites of planted
+documents.
+
+- **Real articles**: SHA-256 of source metadata (archive, newspaper,
+  date, page) + the raw OCR as pulled from the archive; for merged
+  stories, of the canonical printing.
+- **Planted documents**: SHA-256 of `planted` + the internal name
+  (`P1`…`P4`). Front matter uses names (`requires: [P1]`); the index
+  build turns them into hashes.
+- First 16 hex characters. The index build asserts all IDs are unique
+  (catches bugs such as double imports, not random collisions).
+- The model and the UI only ever see hashes; internal names stay in the
+  front matter, the answer key and the tests, so the operative cannot ask
+  for a document by guessing a name like "P3".
+
 ### Planted documents
 
 **Rule: invent only the document, never the fact.** Each planted document
@@ -134,7 +159,7 @@ the previous one.
 #### Document metadata
 
 ```yaml
-id: P2
+name: P2                # internal name; the document ID is a hash of it
 synthetic: true
 chain_step: 2
 requires: [P1]          # retrievable only after P1 was retrieved this session
@@ -387,17 +412,69 @@ Thin end-to-end slice first, then deepen.
 
 ## UI (Streamlit)
 
-- Chat with the operative; sources shown with each answer, reconstructed
-  documents badged.
-- Articles shown as OCR text on an old yellowed, crumpled paper
-  background in a period-looking font, with matching chunks highlighted.
-- **"Always translate" switch**: shows French documents in English
-  (translated on demand, cached). Off: the PI reads French or asks for
-  translations one by one.
-- Evidence board (casebook), timeline, tool-call results, progress
-  indicators for retrieval and archive calls.
-- Sidebar: model choice, temperature and reasoning level (from
-  `models.py`), running cost (from `Pricing`), export of the investigation.
+### Sidebar (every page)
+
+Investigation (new / load / export), model choice, temperature and
+reasoning level (from `models.py`), running cost (from `Pricing`), the
+"Always translate" switch, **Hint** and **Verdict** buttons.
+
+### Pages (`st.navigation`, shared `session_state`)
+
+1. **Investigation**: chat with the operative in a fixed-height
+   container; tool calls and progress shown inline via `st.status`;
+   citations link to documents. Next to the chat, a compact list of the
+   documents from recent searches:
+
+   ```
+   ▸ New-York Tribune, 23 Aug 1911, p. 1 — "Mona Lisa Stolen…"   [open ↗] [Dismiss] [+ Evidence] [Translate]
+   ▸ Rapport, 14 déc. 1911  [RECONSTRUCTED]                        [open ↗] [Dismiss] [+ Evidence] [Translate]
+   ```
+
+2. **Casebook / evidence board**: conjectures with status, evidence for
+   and against with citations, discovered terms, dismissed documents
+   (restorable); later a timeline and possibly a map.
+3. **Case file**: all documents retrieved in this investigation, with
+   filters by date, language and source; the case briefing; reference
+   material (period background, public-domain Louvre plan if found).
+4. **Behind the scenes** (mainly for the reviewer): graph picture, log of
+   tool calls and guard decisions, tokens and cost per turn.
+
+Streamlit notes: every widget click reruns the script, so the graph runs
+only when the PI submits a message; the embedding model, index and
+compiled graph are loaded once with `st.cache_resource`; the checkpointer
+holds the conversation and casebook, `session_state` only UI state
+(selected document, open panels, thread ID).
+
+### Documents in separate browser tabs
+
+Documents open read-only as plain, self-contained HTML in a new tab
+(`target="_blank"`); everything actionable stays in Streamlit.
+
+- **Serving**: a tiny `http.server` in a background thread, started once
+  via `st.cache_resource`, bound to `127.0.0.1`, serving `data/rendered/`
+  on its own port. **Pending a check in Step 5**: if Streamlit's static
+  file serving delivers HTML as `text/html` (likely it sends `text/plain`
+  for anything but images, fonts, PDFs), use that instead. `file://` and
+  `data:` links do not work.
+- **Render on retrieval**: a document's HTML is written only when a
+  search returns it in this investigation, so locked documents never
+  exist as files. File names are document hashes, which cannot be
+  guessed without the content.
+- **`render_document(doc, highlights, translated=False) -> str`**:
+  - escape the text with `html.escape` first, then wrap highlighted
+    passages in `<mark>`, so archive text stays data, not markup;
+  - self-contained: yellowed, crumpled paper from CSS gradients and an
+    inline SVG noise filter (or one embedded texture), fonts bundled and
+    embedded (open font licence) so it works offline;
+  - period fonts: *IM Fell English* or *Old Standard TT* for newspapers,
+    *Special Elite* (typewriter) for planted police documents;
+  - header with newspaper, date, page and source URL; a visible
+    "Reconstructed document" ribbon on planted documents;
+  - a translation is a separate file, rendered on request and linked
+    from the original.
+- **Caveat**: planted documents are committed in the repository, so a PI
+  who reads the source can spoil the game; the protection is aimed at the
+  model's prior knowledge and accidental spoilers.
 
 ## Optional tasks in scope
 
