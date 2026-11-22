@@ -163,7 +163,6 @@ name: P2                # internal name; the document ID is a hash of it
 synthetic: true
 chain_step: 2
 requires: [P1]          # retrievable only after P1 was retrieved this session
-unlock_terms: [...]     # answer-key terms this document makes usable in queries
 date: 1911-12-..
 source_label: "Reconstructed document"
 ```
@@ -212,7 +211,8 @@ code where possible:
    document.
 6. **`dismiss_document(doc_id, reason)`** / **`restore_document`** —
    remove an article from future searches (same pre-ranking mask as
-   locks). Dismissed IDs and reasons live in the casebook. The PI uses a
+   locks). Dismissals are append-only casebook entries (see
+   [Casebook](#casebook)); restoring is a status change. The PI uses a
    button on each article card; the operative calls the tool only when the
    PI asks. Already-cited articles stay citable. Dismissing a planted
    document is allowed and always reversible.
@@ -278,8 +278,8 @@ whatever the model decides:
 - `@dynamic_prompt`: system prompt chosen by mode, with the active
   conjecture, rejected conjectures (one line each) and `guard_feedback`
   filled in via `PromptTemplate.fill()`.
-- `ToolCallLimitMiddleware`: **at most 4 searches per turn**, about 5
-  casebook calls; on reaching the limit the model is told to report and
+- `ToolCallLimitMiddleware`: **at most 4 search calls and 4 casebook
+  calls per turn**; on reaching the limit the model is told to report and
   propose next steps rather than the turn aborting (check the
   `exit_behavior` option). `ModelCallLimitMiddleware` as a general loop
   guard.
@@ -287,7 +287,8 @@ whatever the model decides:
   before the operative follows a lead.
 
 Document locks are **not** middleware: they are the pre-ranking filter
-inside retrieval, built from `retrieved_doc_ids` and `dismissed_doc_ids`.
+inside retrieval, built from `retrieved_doc_ids` and the documents
+currently dismissed in the casebook.
 
 Several tool calls in one turn are legitimate: a request with several
 parts, one rephrasing after an empty result or a gated refusal, a search
@@ -320,7 +321,6 @@ class CaseState(AgentState):                     # AgentState provides `messages
     casebook: Annotated[Casebook, merge_by_id]
     discovered: Annotated[set[str], union]       # discovered entity IDs
     retrieved_doc_ids: Annotated[set[str], union]
-    dismissed_doc_ids: set[str]
     guard_attempts: int
     guard_feedback: str | None
     cost: Annotated[Cost, add_costs]
@@ -335,10 +335,11 @@ operative can never see it.
 
 ### Casebook
 
-**Append-only**: suspects, conjectures and evidence are only ever added;
-changes are status changes recorded in `history` with the turn and
-reason. The reducer merges by ID and never removes. The history doubles
-as a timeline of the investigation and makes a full export.
+**Append-only**: suspects, conjectures, evidence and document dismissals
+are only ever added; changes are status changes recorded in `history`
+with the turn and reason. The reducer merges by ID and never removes.
+The history doubles as a timeline of the investigation and makes a full
+export.
 
 ```
 Conjecture: id, text, status (open | supported | rejected | withdrawn),
@@ -347,8 +348,12 @@ Suspect:    id, name (as written in the documents), description,
             status (person of interest | suspect | cleared | accused),
             evidence: [Evidence], conjectures: [conjecture ids], history
 Evidence:   doc_id, quote, stance (for | against), note
+Document:   doc_id, status (dismissed | restored), history
 history:    [(turn, old status → new status, reason)]
 ```
+
+The set of dismissed documents is not stored separately: it is derived
+from the `Document` entries whose current status is `dismissed`.
 
 - Suspects are a separate list linked to conjectures: many conjectures
   are not about a person (inside job, hid overnight, German plot); one
@@ -456,8 +461,8 @@ only when compiling the outer graph (the subgraph inherits it). One
   (embedding model name, dimension, build date); a mismatching model
   fails loudly. Rebuildable at any time.
 - **Normaliser**: lowercase + accent stripping, shared by BM25 and query
-  gating, so both agree on what counts as a match. Answer-key terms are
-  listed in both languages where they differ (`glazier` / `vitrier`).
+  gating, so both agree on what counts as a match. Gated terms
+  (`gated_terms.yaml`) are listed in both languages where they differ.
 - **Chunking**: Docling `HybridChunker` with the Qwen3 tokenizer,
   `max_tokens=500`, `merge_peers=True`, no overlap.
 
@@ -477,6 +482,58 @@ chunker, thresholds) are hardcoded. One page, three steps:
 New dependencies: `docling`, `sentence-transformers`, `bm25s`,
 `PyStemmer`, `rapidfuzz`, `streamlit`.
 
+## Existing modules
+
+- **`src/hi/__init__.py`**: console logging setup, `PROJECT_NAME =
+  "Whodunit"`, placeholder `main()` (console script `hi`).
+- **`src/hi/prompts.py`**: `PromptTemplate(str)`, a format string
+  validated at creation (named fields only, no positional ones).
+  `fill(mapping=(), /, **kwargs)` fills the given fields and keeps the
+  others as written, including their conversion and format spec;
+  `fields()` returns distinct base names in order; `filled()` is true when
+  no fields remain; `+` returns a `PromptTemplate`. Tests in
+  `tests/test_prompts.py`.
+- **`src/hi/models.py`**: OpenRouter settings and the model catalogue.
+  - `OPENROUTER_API_KEY` from `.env` (raises if missing), `OPENROUTER_URL`.
+  - `Models`: dict of short name (model ID without provider, e.g.
+    `gpt-4.1-mini`) → `Model`, loaded from `models.json` (fetched from
+    OpenRouter's `models/user` if missing: the models allowed for the
+    key).
+  - `Model` and its nested records (`Architecture`, `Pricing`,
+    `PricingOverride`, `TopProvider`, `DefaultParameters`, `Reasoning`,
+    `Links`) are fixed-key dicts with attribute access and casts on
+    assignment. `Pricing` stores prices in **cents per million tokens**.
+  - `is_chat_model(model)`, `DEFAULT_MODEL = "deepseek-v4.1-flash"`,
+    `REASONING_LEVELS`, `MIN_TEMPERATURE` / `MAX_TEMPERATURE`,
+    `PROJECT_DIR`, `MODELS_FILE`.
+- Subpackages `corpus`, `retrieval`, `tools`, `agent`, `ui`: empty so far.
+
+## Project layout
+
+```
+PLAN.md, CLAUDE.md, 125.md (brief), README.md, models.json, .env (ignored)
+cases/mona_lisa/
+    case.yaml               briefing, in-world date, cut-off
+    answer_key.yaml         the solution; loaded only by output_guard and judge
+    gated_terms.yaml        gated entities with variants
+    sources/real/<id>.md    cleaned articles with front matter, raw OCR alongside
+    sources/planted/<name>.md
+data/                       generated, ignored
+    index/                  embeddings.npy, chunks.jsonl, articles.jsonl, meta.json
+    rendered/               HTML documents served to browser tabs
+src/hi/
+    __init__.py, prompts.py, models.py
+    llm.py                  ChatOpenAI factory for OpenRouter, cost tracking
+    corpus/app.py           corpus side tool (Streamlit)
+    corpus/                 fetching, extraction and cleaning, deduplication, IDs
+    retrieval/              normaliser, chunking, embeddings, BM25, store, fusion, locks
+    tools/                  search_case_file, casebook tools, later archive_search etc.
+    agent/                  state, middleware, guards, operative, outer graph
+    ui/                     Streamlit pages, render_document, document server
+app.py                      main Streamlit entry point (`uv run streamlit run app.py`)
+tests/
+```
+
 ## Implementation steps
 
 Thin end-to-end slice first, then deepen.
@@ -489,7 +546,7 @@ Thin end-to-end slice first, then deepen.
 2. Mini-corpus: 10–15 Chronicling America articles, a draft of P1.
 3. Indexing and retrieval: side tool, chunking, embeddings, BM25,
    fusion; locks and gating as pure functions with unit tests.
-4. Operative and minimal graph: `search_case_file`, basic `casebook`,
+4. Operative and minimal graph: `search_case_file`, casebook tools,
    gating middleware, `input_guard → operative → output_guard`
    (deterministic checks), in-memory checkpointer.
 5. Minimal Streamlit UI: chat, sources, model and cost in the sidebar.
@@ -519,9 +576,9 @@ Thin end-to-end slice first, then deepen.
 
 ## Interaction design
 
-- The operative proposes leads; the PI decides. Limit tool calls per turn,
-  or require the PI's go-ahead before following a lead, so the operative
-  cannot run the whole chain in one reply.
+- The operative proposes leads; the PI decides. At most 4 search calls
+  and 4 casebook calls per turn, so the operative cannot run the whole
+  chain in one reply.
 - **Hint button** (like "Ask a friend" in Sprint 1): suggests what kind of
   detail to look for next, never the answer.
 - **Final verdict**: an LLM judge compares the casebook with the hidden
@@ -668,7 +725,6 @@ Transcription options:
 
 - Casebook persistence: session only, or saved per investigation
   (checkpointer type: in-memory or SQLite).
-- How proactive the operative is.
 - Exact cut-off date and how much French material to include.
 - French quality of `gpt-4.1-mini` cleaning: test on 3–4 Gallica pages
   first; fall back to `mistralai/mistral-large-4-0` if weak.
