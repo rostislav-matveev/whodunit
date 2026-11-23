@@ -1,0 +1,27 @@
+# The Mona Lisa case. Briefing and in-world date come with Phase B.
+
+search:
+  # Nothing published later goes into the corpus, retrospectives included
+  start: "1911-08-21"
+  end: "1913-12-10"
+  # Groups whose articles are always reviewed by hand; the others are
+  # accepted automatically when they pass the fuzzy check
+  manual_review: [theft]
+  # All words of a keyword must occur; quotes make a phrase.
+  # Never use answer-key terms here.
+  keywords:
+    theft:
+      en: ['"Mona Lisa"', Gioconda, '"La Joconde"', Louvre stolen, Louvre theft, Leonardo stolen]
+      fr: [Joconde, Louvre vol]
+    false_leads:
+      en: [Apollinaire, Picasso, Pieret, Iberian statuettes, Homolle, Lépine]
+      fr: [Apollinaire, Picasso, Pieret, statuettes ibériques, Homolle, Lépine]
+    police_methods:
+      en: [Bertillon, fingerprints Paris]
+      fr: [Bertillon, '"empreintes digitales"']
+    art_crime:
+      en: ['"stolen painting"', '"art thief"', museum theft]
+      fr: ['"vol de tableau"', cambriolage musée]
+    paris_crime:
+      en: ['"Bonnot gang"', apaches]
+      fr: ['"bande à Bonnot"', apaches]

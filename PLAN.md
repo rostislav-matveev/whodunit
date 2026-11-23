@@ -48,8 +48,13 @@ from evidence, we plant a chain of reconstructed documents (below).
   1913-12-10). Nothing later goes in, including retrospectives.
 - **Multilingual**: mostly English press, some French press; planted
   documents in French.
-- English: US newspapers from Chronicling America (Library of Congress,
-  free API, no key).
+- English: US newspapers from Chronicling America (Library of Congress),
+  through the American Stories dataset on Hugging Face
+  (`dell-research-harvard/AmericanStories`, CC BY 4.0): the same pages
+  already split into articles, one archive of about 7 GB per year.
+  loc.gov blocks scripted requests, so the 1911–1913 archives are
+  downloaded and filtered locally by the English keywords
+  (`uv run python -m hi.corpus.american_stories`, about 20 GB).
 - French: newspapers from Gallica (BnF, SRU API).
 - All 1911–1913 press is public domain, so the articles (raw and cleaned
   text) are committed to the repository. Keep a source list (title, date,
@@ -61,13 +66,16 @@ from evidence, we plant a chain of reconstructed documents (below).
   never adding or rephrasing. Each extracted paragraph must fuzzy-match
   the raw OCR (`rapidfuzz`, threshold about 85); below it, the article is
   flagged for manual review. Estimated cost: $2–10 for 450–1000 pages.
+  American Stories articles are already cut out, so for them the pass
+  only cleans and drops off-topic articles.
 - Distractors are welcome: the PI dismisses irrelevant articles. They also
   make planted documents less conspicuous.
 - Expected size: about 1–5K chunks.
 
 #### Search keywords
 
-Hits are capped per keyword (about 30–40 pages). The theft group is
+Hits are capped per keyword (about 30–40 pages); American Stories hits
+are spread evenly over the dates. The theft group is
 reviewed manually; for the other groups, articles passing the fuzzy check
 are accepted automatically and only flagged ones are reviewed.
 
@@ -89,7 +97,7 @@ hold several articles:
 
 ```
 cases/mona_lisa/sources/
-    raw/<page_key>.txt      page OCR exactly as pulled, write-once
+    raw/<page_key>.txt      page OCR exactly as pulled (the article's for American Stories), write-once
                             (page_key = archive + page ID,
                              e.g. loc-sn83030214-1911-08-23-p1)
     real/<id>.md            front matter + cleaned article
@@ -493,11 +501,12 @@ only when compiling the outer graph (the subgraph inherits it). One
 ## Corpus side tool
 
 A small Streamlit app, `src/hi/corpus/app.py`, run with `streamlit run`,
-kept simple and minimal. All parameters above (keywords, dates, models,
-chunker, thresholds) are hardcoded. One page, three steps:
+kept simple and minimal. All parameters above are hardcoded: models,
+chunker and thresholds in `hi.static`, keywords and dates in
+`case.yaml`. One page, three steps:
 
-1. **Fetch**: search Chronicling America and Gallica with the keyword
-   groups; show the hits to tick which to keep.
+1. **Fetch**: search the American Stories matches and Gallica with the
+   keyword groups; show the hits to tick which to keep.
 2. **Extract and clean**: run the LLM pass; show the raw window beside
    the cleaned article with its match score; accept, edit or reject.
    Accepted articles are written to `cases/mona_lisa/sources/real/`.
@@ -530,21 +539,41 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   - `is_chat_model(model)`, `DEFAULT_MODEL = "deepseek-v4.1-flash"`,
     `REASONING_LEVELS`, `MIN_TEMPERATURE` / `MAX_TEMPERATURE`,
     `PROJECT_DIR`, `MODELS_FILE`.
-- Subpackages `corpus`, `retrieval`, `tools`, `agent`, `ui`: empty so far.
+- **`src/hi/static.py`**: tunable parameters (models by purpose, corpus,
+  retrieval and per-turn limits) and paths (`PROJECT_DIR`, `CASE_DIR`,
+  `INDEX_DIR`); no side effects on import.
+- **`src/hi/llm.py`**: `chat_model(name, **kwargs)`, a `ChatOpenAI` for
+  OpenRouter; cost tracking still to come (Step 1).
+- **`src/hi/corpus/`**: `american_stories` (downloads the year archives
+  and writes the articles matching an English keyword to
+  `data/american_stories/<year>.jsonl`), `fetch` (hits from those
+  matches; Gallica search and page OCR written against the live API but
+  **untested**, as it blocked scripted requests from the development
+  machine), `extract` (keyword windows, LLM cut-out or cleaning only,
+  per-paragraph fuzzy alignment giving span and score),
+  `dedup`, `ids`, `articles` (front matter files, `accept_article` with
+  merging of copies), `app` (the side tool). Search settings are in
+  `cases/mona_lisa/case.yaml`.
+- **`src/hi/retrieval/`**: `text` (normaliser, BM25 tokens; queries are
+  stemmed for both languages), `gating`, `locks`, `chunking` (Docling),
+  `embeddings`, `index` (build, save, load), `search` (RRF over cosine and
+  BM25 after the `allowed` mask; articles ranked by best chunk).
+- Subpackages `tools`, `agent`, `ui`: empty so far.
 
 ## Project layout
 
 ```
 PLAN.md, CLAUDE.md, 125.md (brief), README.md, models.json, .env (ignored)
 cases/mona_lisa/
-    case.yaml               briefing, in-world date, cut-off
+    case.yaml               briefing, in-world date, cut-off, search keywords
     answer_key.yaml         the solution; loaded only by output_guard and judge
     gated_terms.yaml        gated entities with variants
-    sources/raw/<page_key>.txt  raw page OCR, write-once
+    sources/raw/<page_key>.txt  raw page or article OCR, write-once
     sources/real/<id>.md    cleaned articles with front matter (raw file + span)
     sources/planted/<name>.md
 data/                       generated, ignored
     index/                  embeddings.npy, chunks.jsonl, articles.jsonl, meta.json
+    american_stories/       year archives and <year>.jsonl keyword matches
 static/rendered/            HTML documents served to browser tabs (generated, ignored)
 .streamlit/config.toml      enableStaticServing, server.address
 src/hi/

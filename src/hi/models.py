@@ -10,7 +10,6 @@ __all__ = []
 ################################################################################
 ### get OPENROUTER_API_KEY
 import os 
-from pathlib import Path 
 import dotenv 
 dotenv.load_dotenv()
 
@@ -337,7 +336,7 @@ __all__ += ["Links", "Architecture", "PricingOverride", "Pricing", "TopProvider"
 
 ################################################################################
 ### Project paths, independent of the current directory
-PROJECT_DIR = Path(__file__).resolve().parents[2] # src/project/models.py -> project root
+from .static import PROJECT_DIR
 MODELS_FILE = PROJECT_DIR / "models.json"
 
 __all__ += ["PROJECT_DIR", "MODELS_FILE"]

@@ -7,6 +7,17 @@
 __all__ = []
 
 ################################################################################
+### Paths, independent of the current directory
+from pathlib import Path
+
+PROJECT_DIR = Path(__file__).resolve().parents[2] # src/hi/static.py -> project root
+CASE_DIR = PROJECT_DIR / "cases" / "mona_lisa"
+INDEX_DIR = PROJECT_DIR / "data" / "index"
+AMERICAN_STORIES_DIR = PROJECT_DIR / "data" / "american_stories" # year archives, matches
+
+__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR"]
+
+################################################################################
 ### Models by purpose, short names as keys of models.Models
 OPERATIVE_MODEL = "deepseek-v4.1-flash"
 JUDGE_MODEL = "deepseek-v4.1-flash"
@@ -16,20 +27,28 @@ CLEANING_FALLBACK_MODEL = "mistral-large-4-0" ### if French cleaning is weak
 CLEANING_TEMPERATURE = 0.0
 
 EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"  ### local, sentence-transformers
+### Qwen3 embeddings expect queries as "Instruct: <task>\nQuery:<query>"
+EMBEDDING_INSTRUCTION = ("Given a question from a criminal investigation, "
+                         "retrieve newspaper articles and documents that answer it")
 
 __all__ += ["OPERATIVE_MODEL", "JUDGE_MODEL", "TRANSLATION_MODEL",
             "CLEANING_MODEL", "CLEANING_FALLBACK_MODEL", "CLEANING_TEMPERATURE",
-            "EMBEDDING_MODEL"]
+            "EMBEDDING_MODEL", "EMBEDDING_INSTRUCTION"]
 
 ################################################################################
 ### Corpus side tool
 HITS_PER_KEYWORD = 40           ### pages per search keyword
 CLEANING_WINDOW_TOKENS = 2500   ### each side of a keyword hit
+CHARS_PER_TOKEN = 4             ### rough, to turn the token window into characters
 FUZZY_ACCEPT_THRESHOLD = 85     ### rapidfuzz score, below it: manual review
+DEDUP_THRESHOLD = 90            ### rapidfuzz score on the openings of two articles
+DEDUP_OPENING_WORDS = 50        ### words compared as an article's opening
 DOC_ID_HEX_LENGTH = 16          ### first hex digits of the SHA-256
+AMERICAN_STORIES_REPO = "dell-research-harvard/AmericanStories"  ### Hugging Face dataset
 
-__all__ += ["HITS_PER_KEYWORD", "CLEANING_WINDOW_TOKENS",
-            "FUZZY_ACCEPT_THRESHOLD", "DOC_ID_HEX_LENGTH"]
+__all__ += ["HITS_PER_KEYWORD", "CLEANING_WINDOW_TOKENS", "CHARS_PER_TOKEN",
+            "FUZZY_ACCEPT_THRESHOLD", "DEDUP_THRESHOLD", "DEDUP_OPENING_WORDS",
+            "DOC_ID_HEX_LENGTH", "AMERICAN_STORIES_REPO"]
 
 ################################################################################
 ### Retrieval
