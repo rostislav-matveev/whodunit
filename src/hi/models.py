@@ -379,7 +379,7 @@ with MODELS_FILE.open('r', encoding = "utf-8") as fd:
 Models = { k: Model(v) for k, v in Models.items() }
 
 ### TODO: Choose from the list somehow, instead of the literal
-DEFAULT_MODEL = "deepseek-v4.1-flash"
+from .static import OPERATIVE_MODEL as DEFAULT_MODEL
 
 ### reasoning efforts accepted by openrouter, None: don't send any
 REASONING_LEVELS = [None, "minimal", "low", "medium", "high", "xhigh"]
