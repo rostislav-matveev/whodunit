@@ -366,11 +366,13 @@ class CaseState(AgentState):                     # AgentState provides `messages
     retrieved_doc_ids: Annotated[set[str], union]
     guard_attempts: int
     guard_feedback: str | None
-    cost: Annotated[Cost, add_costs]
+    costs: Annotated[dict, merge_costs]          # AI message ID -> Cost
 ```
 
 One schema shared by the outer graph and the operative (same-named keys
-flow into and out of the agent subgraph). Reducers let several tool calls
+flow into and out of the agent subgraph). So the subgraph hands back
+its whole state, and an adding reducer would count earlier turns' cost
+again: costs are kept per AI message and summed for display. Reducers let several tool calls
 in one step update the same key. Tools read state through `ToolRuntime`
 and write it by returning `Command(update={...})`. The answer key is
 **not** part of the state; only `output_guard` and `judge` load it, so the
@@ -563,7 +565,8 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   `INDEX_DIR`); no side effects on import.
 - **`src/hi/llm.py`**: `chat_model(name, **kwargs)`, a `ChatOpenAI` for
   OpenRouter. `Cost` (calls, input/cached/output/reasoning tokens, USD;
-  `+` adds), `add_costs` (state reducer), `cost_of(ai_message)`, and
+  `+` adds), `merge_costs` (state reducer for `{message ID: Cost}`),
+  `total_cost`, `cost_of(ai_message)`, and
   `CostTracker`, a callback summing the calls of the models it is
   passed to. The cost is what OpenRouter reports it billed, which can be
   several times the listed price when it routes to a pricier provider;

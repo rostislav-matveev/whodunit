@@ -1,6 +1,7 @@
 from langchain_core.messages import AIMessage, HumanMessage
 
 from hi.agent.graph import build_graph, checkpointer
+from hi.llm import total_cost
 from hi.ui.documents import render_document
 from hi.ui.investigations import resume, save, saved_names
 from test_agent import ScriptedModel, context  # noqa: F401 (fixture)
@@ -28,11 +29,12 @@ def test_saved_investigation_is_a_snapshot(context, tmp_path):
     save(graph, "t1", "case A")
     ask("t1", "Two")                    # the snapshot does not follow the thread
     thread = resume(graph, "case A")
-    cost = lambda t: graph.get_state({"configurable": {"thread_id": t}}).values["cost"]
+    cost = lambda t: total_cost(graph.get_state({"configurable": {"thread_id": t}}).values["costs"])
     assert cost(thread) == cost("saved:case A") and cost(thread).calls == 1
     assert _texts(graph, thread) == ["One", "First."]
     ask(thread, "Three")                # nor the thread continued from it
     assert _texts(graph, thread) == ["One", "First.", "Three", "Third."]
+    assert cost(thread).calls == 2       # a later turn adds only its own call
     assert _texts(graph, "saved:case A") == ["One", "First."]
     save(graph, "t1", "case A")         # the same name replaces the snapshot
     assert _texts(graph, "saved:case A") == ["One", "First.", "Two", "Second."]

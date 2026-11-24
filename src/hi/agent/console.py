@@ -42,7 +42,7 @@ def _show_progress(namespace, update):
 
 
 def main():
-    from ..llm import chat_model   # needs the API key
+    from ..llm import chat_model, total_cost   # needs the API key
     print("Loading the index and the embedding model...")
     context = load_context()
     graph = build_graph(chat_model(OPERATIVE_MODEL), checkpointer=checkpointer())
@@ -53,7 +53,7 @@ def main():
         if text == "/casebook":
             print(yaml.safe_dump(state.get("casebook", {}), allow_unicode=True, sort_keys=False))
         elif text == "/cost":
-            print(state.get("cost", "nothing yet"))
+            print(total_cost(state.get("costs", {})))
         elif text:
             ### subgraphs=True also shows the operative's own steps
             for namespace, update in graph.stream({"messages": [HumanMessage(text)]}, config, context=context,

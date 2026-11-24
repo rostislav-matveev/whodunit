@@ -8,6 +8,7 @@ from hi.agent.guards import input_refusal, reply_problems
 from hi.agent.operative import GATED_REFUSAL, system_prompt
 from hi.agent.state import Context, merge_by_id
 from hi.corpus.articles import write_document
+from hi.llm import total_cost
 from hi.retrieval.index import build_index, load_documents
 from hi.static import MAX_SEARCH_CALLS
 from hi.tools.casebook import quote_found
@@ -113,7 +114,7 @@ def test_search_and_cited_reply(context):
     assert "[doc:aaaa000000000001] The Sun, 1911-08-23, p. 1: Painting Stolen" in tool_results(state)[0]
     assert "aaaa000000000001" in state["retrieved_doc_ids"]
     assert state["messages"][-1].text == "Stolen, says [doc:aaaa000000000001]."
-    assert state["cost"].calls == 2
+    assert total_cost(state["costs"]).calls == 2
 
 
 def test_gated_query_refused_until_discovered(context):

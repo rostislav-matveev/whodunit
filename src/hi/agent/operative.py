@@ -90,7 +90,8 @@ def limit_tool_calls(request, handler):
 
 @after_model
 def track_cost(state, runtime):
-    return {"cost": cost_of(state["messages"][-1])}
+    message = state["messages"][-1]
+    return {"costs": {message.id: cost_of(message)}}
 
 
 __all__ += ["GATED_REFUSAL"]

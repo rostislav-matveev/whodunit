@@ -16,6 +16,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from hi.agent.console import load_context, tool_calls
 from hi.agent.graph import build_graph, checkpointer
 from hi.agent.guards import CITATION
+from hi.llm import total_cost
 from hi.models import Models
 from hi.static import INVESTIGATIONS_DB, OPERATIVE_MODEL
 from hi.ui.documents import document_url
@@ -153,7 +154,7 @@ def main():
     state = graph.get_state(config).values
     with controls:
         investigation_controls(graph, state)
-    st.sidebar.caption(f"Cost so far: {state.get('cost', 'nothing yet')}")
+    st.sidebar.caption(f"Cost so far: {total_cost(state.get('costs', {}))}")
     messages, retrieved = state.get("messages", []), state.get("retrieved_doc_ids", set())
     articles = context.index.articles
 

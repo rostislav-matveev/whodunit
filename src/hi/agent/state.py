@@ -14,7 +14,7 @@ from typing import Annotated, Any, NotRequired
 
 from langchain.agents import AgentState
 
-from ..llm import Cost, add_costs
+from ..llm import merge_costs
 
 __all__ = ["CaseState", "Context", "merge_by_id", "union"]
 
@@ -54,7 +54,7 @@ class CaseState(AgentState):
     retrieved_doc_ids: NotRequired[Annotated[set[str], union]]
     guard_attempts: NotRequired[int]
     guard_feedback: NotRequired[str | None]
-    cost: NotRequired[Annotated[Cost, add_costs]]
+    costs: NotRequired[Annotated[dict, merge_costs]]           # AI message ID -> Cost
 
 
 @dataclass

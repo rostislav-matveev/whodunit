@@ -1,7 +1,7 @@
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
-from hi.llm import Cost, CostTracker, add_costs, cost_of
+from hi.llm import Cost, CostTracker, cost_of, merge_costs, total_cost
 from hi.models import Models
 
 USAGE = { "input_tokens": 1000, "output_tokens": 200, "total_tokens": 1200,
@@ -33,7 +33,8 @@ def test_no_usage_still_counts_the_call():
 
 def test_costs_add_up():
     one = cost_of(_message(0.002))
-    assert add_costs(one, one) == Cost(2, 2000, 400, 800, 300, 0.004)
+    assert total_cost(merge_costs({"a": one}, {"b": one})) == Cost(2, 2000, 400, 800, 300, 0.004)
+    assert total_cost(merge_costs({"a": one}, {"a": one})) == one   # the same call counts once
     tracker = CostTracker()
     tracker.on_llm_end(LLMResult(generations=[[ChatGeneration(message=_message(0.001))],
                                               [ChatGeneration(message=_message(0.002))]]))

@@ -55,9 +55,16 @@ class Cost:
                  f"({self.reasoning_tokens:,} reasoning), ${self.usd:.4f}" )
 
 
-def add_costs(total, cost):
-    """Reducer for a Cost key of the graph state."""
-    return total + cost
+def merge_costs(old, new):
+    """Reducer for the state's costs, {AI message ID: Cost}. Keyed by
+    message, so a cost that comes back again with the operative
+    subgraph's state is not counted twice."""
+    return {**(old or {}), **new}
+
+
+def total_cost(costs):
+    """Sum of the costs in a {message ID: Cost} dict."""
+    return sum(costs.values(), Cost())
 
 
 def _listed_usd(model_id, usage):
@@ -90,7 +97,7 @@ def cost_of(message):
                  usd=usd )
 
 
-__all__ += ["Cost", "add_costs", "cost_of"]
+__all__ += ["Cost", "merge_costs", "total_cost", "cost_of"]
 
 ################################################################################
 ### Tracking calls
