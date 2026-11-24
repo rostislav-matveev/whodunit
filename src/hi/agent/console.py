@@ -12,10 +12,10 @@ from ..static import CASE_DIR, GATED_TERMS_FILE, INDEX_DIR, OPERATIVE_MODEL
 from .graph import build_graph, checkpointer
 from .state import Context
 
-__all__ = ["main"]
+__all__ = ["load_context", "tool_calls", "main"]
 
 
-def _context():
+def load_context():
     from ..retrieval.embeddings import load_embedder   # slow imports
     from ..retrieval.gating import load_gated_terms
     from ..retrieval.index import load_index
@@ -25,21 +25,26 @@ def _context():
                    in_world_date=case["in_world_date"])
 
 
-def _show_progress(namespace, update):
-    """Tool calls as the operative makes them; the outer graph's updates
-    (empty namespace) repeat the whole turn, so they are skipped."""
+def tool_calls(namespace, update):
+    """Tool calls in a streamed update, as the operative makes them; the
+    outer graph's updates (empty namespace) repeat the whole turn, so
+    they are skipped."""
     if not namespace:
         return
     for node_update in update.values():
         for message in (node_update or {}).get("messages", []):
-            for call in getattr(message, "tool_calls", []):
-                print(f"  {call['name']}: {json.dumps(call['args'], ensure_ascii=False)}")
+            yield from getattr(message, "tool_calls", [])
+
+
+def _show_progress(namespace, update):
+    for call in tool_calls(namespace, update):
+        print(f"  {call['name']}: {json.dumps(call['args'], ensure_ascii=False)}")
 
 
 def main():
     from ..llm import chat_model   # needs the API key
     print("Loading the index and the embedding model...")
-    context = _context()
+    context = load_context()
     graph = build_graph(chat_model(OPERATIVE_MODEL), checkpointer=checkpointer())
     config = {"configurable": {"thread_id": "console"}}
     print(f"{len(context.index.articles)} documents. Commands: /casebook, /cost, /quit.\n")

@@ -589,11 +589,21 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   term gating, per-turn limits counting parallel calls, cost after each
   model call, the dynamic system prompt; `build_operative`), `graph`
   (`input_guard → operative → output_guard`, `safe_fallback`;
-  `checkpointer()`), `console` (the `hi` chat with `/casebook`, `/cost`).
+  `checkpointer()`), `console` (the `hi` chat with `/casebook`, `/cost`,
+  `/quit`; `load_context` and `tool_calls` are shared with the app).
   The casebook is plain dicts; tools return deltas. `input_guard` replies
   with the refusal itself and ends the turn (no separate `refuse` node).
   The router and the judge come later.
-- Subpackage `ui`: empty so far.
+- **`src/hi/ui/`**: `documents` (`render_document`, plain escaped HTML
+  without paper styling or highlights yet; `document_url` writes
+  `static/rendered/<id>.html` on first use).
+- **`app.py`**: the minimal Streamlit UI (`uv run streamlit run
+  app.py`): chat in a fixed-height box with each reply's tool calls in
+  an expander, citations as links to the documents, a list of the
+  documents found (latest first), and in the sidebar New investigation,
+  the model (those that can call tools) and the running cost. Index,
+  embedder, checkpointer and one graph per model are `st.cache_resource`;
+  `static/` must exist when the server starts (`static/.gitkeep`).
 
 ## Project layout
 

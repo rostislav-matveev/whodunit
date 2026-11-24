@@ -15,8 +15,10 @@ CASE_DIR = PROJECT_DIR / "cases" / "mona_lisa"
 INDEX_DIR = PROJECT_DIR / "data" / "index"
 AMERICAN_STORIES_DIR = PROJECT_DIR / "data" / "american_stories" # year archives, matches
 GATED_TERMS_FILE = CASE_DIR / "gated_terms.yaml"
+RENDERED_DIR = PROJECT_DIR / "static" / "rendered"     # documents opened in browser tabs
 
-__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "GATED_TERMS_FILE"]
+__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "GATED_TERMS_FILE",
+            "RENDERED_DIR"]
 
 ################################################################################
 ### Models by purpose, short names as keys of models.Models

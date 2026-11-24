@@ -1,0 +1,5 @@
+[server]
+# documents opened in browser tabs are served from static/ (see hi.ui.documents)
+enableStaticServing = true
+# not reachable from the network
+address = "localhost"

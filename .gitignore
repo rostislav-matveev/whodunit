@@ -34,3 +34,6 @@ Private/
 
 # Generated data: chunks, vector index
 data/
+
+# Documents rendered for browser tabs
+static/rendered/
