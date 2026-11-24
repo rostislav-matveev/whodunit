@@ -16,7 +16,8 @@ _QUERY_PROMPT = f"Instruct: {EMBEDDING_INSTRUCTION}\nQuery:"
 
 def load_embedder():
     from sentence_transformers import SentenceTransformer   # slow import
-    return SentenceTransformer(EMBEDDING_MODEL)
+    ### the model's default bfloat16 is very slow on CPU: float32 is ~5x faster here
+    return SentenceTransformer(EMBEDDING_MODEL, model_kwargs={"dtype": "float32"})
 
 
 def embed_documents(embedder, texts):

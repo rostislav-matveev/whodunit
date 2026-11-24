@@ -67,7 +67,8 @@ from evidence, we plant a chain of reconstructed documents (below).
   the raw OCR (`rapidfuzz`, threshold about 85); below it, the article is
   flagged for manual review. Estimated cost: $2–10 for 450–1000 pages.
   American Stories articles are already cut out, so for them the pass
-  only cleans and drops off-topic articles.
+  only cleans and drops off-topic articles; their raw OCR is the
+  headline (kept apart by the dataset) followed by the article.
 - Distractors are welcome: the PI dismisses irrelevant articles. They also
   make planted documents less conspicuous.
 - Expected size: about 1–5K chunks.
@@ -122,10 +123,13 @@ KB per page).
 
 #### Deduplication
 
-Syndicated wire stories (AP, United Press) ran word for word in many
-papers. The side tool detects copies (same text hash or fuzzy match on
-the opening paragraph) and merges them into one document with a list of
-printings; the earliest printing is canonical.
+Syndicated wire stories (AP, United Press) ran in many papers, often
+re-edited, with their own headlines and sub-heads. The side tool detects
+copies (same normalised words, or a fuzzy match of at least 70 on the
+first 50 words of the text: copies score 60–100 even on raw OCR, other
+stories 35–60) and merges them into one document with a list of
+printings; the earliest printing is canonical. Cleaning therefore puts
+headlines and sub-heads above the first paragraph into the title.
 
 #### Document IDs
 

@@ -61,8 +61,9 @@ def _american_stories_search(keyword, start, end, count):
 
 
 def _american_stories_text(hit):
-    """The article's own OCR: it is already cut out of the page."""
-    return hit["text"]
+    """The article's own OCR, headline first: it is already cut out of
+    the page, but the dataset keeps the headline apart."""
+    return f"{hit['title']}\n\n{hit['text']}" if hit["title"].strip() else hit["text"]
 
 
 ################################################################################

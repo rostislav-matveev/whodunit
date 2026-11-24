@@ -41,7 +41,8 @@ HITS_PER_KEYWORD = 40           ### pages per search keyword
 CLEANING_WINDOW_TOKENS = 2500   ### each side of a keyword hit
 CHARS_PER_TOKEN = 4             ### rough, to turn the token window into characters
 FUZZY_ACCEPT_THRESHOLD = 85     ### rapidfuzz score, below it: manual review
-DEDUP_THRESHOLD = 90            ### rapidfuzz score on the openings of two articles
+DEDUP_THRESHOLD = 70            ### rapidfuzz score on the openings: copies of a wire
+                                ### story score 60-100 even on raw OCR, other stories 35-60
 DEDUP_OPENING_WORDS = 50        ### words compared as an article's opening
 DOC_ID_HEX_LENGTH = 16          ### first hex digits of the SHA-256
 AMERICAN_STORIES_REPO = "dell-research-harvard/AmericanStories"  ### Hugging Face dataset
