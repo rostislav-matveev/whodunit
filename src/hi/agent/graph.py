@@ -90,11 +90,19 @@ from .operative import build_operative
 from .state import CaseState, Context
 
 
-def checkpointer():
-    """An in-memory checkpointer that may restore the state's Cost."""
-    from langgraph.checkpoint.memory import InMemorySaver
+def checkpointer(path=None):
+    """A checkpointer that may restore the state's Cost: in memory, or
+    in the SQLite database at path."""
     from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-    return InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=[("hi.llm", "Cost")]))
+    serde = JsonPlusSerializer(allowed_msgpack_modules=[("hi.llm", "Cost")])
+    if path is None:
+        from langgraph.checkpoint.memory import InMemorySaver
+        return InMemorySaver(serde=serde)
+    import sqlite3
+    from langgraph.checkpoint.sqlite import SqliteSaver
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ### Streamlit runs each rerun in its own thread; the saver locks the connection
+    return SqliteSaver(sqlite3.connect(path, check_same_thread=False), serde=serde)
 
 
 def build_graph(model, checkpointer=None):

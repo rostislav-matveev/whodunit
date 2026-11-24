@@ -1,9 +1,10 @@
 """Whodunit: uv run streamlit run app.py
 
 The investigation: chat with the operative, the documents its searches
-found, and in the sidebar the model and the running cost. The graph's
-checkpointer holds the conversation and the casebook; session_state
-only the thread ID.
+found, and in the sidebar new, saved and continued investigations, the
+model and the running cost. The graph's checkpointer, a SQLite database,
+holds the conversations and casebooks; session_state only the current
+thread ID.
 """
 
 import json
@@ -16,8 +17,9 @@ from hi.agent.console import load_context, tool_calls
 from hi.agent.graph import build_graph, checkpointer
 from hi.agent.guards import CITATION
 from hi.models import Models
-from hi.static import OPERATIVE_MODEL
+from hi.static import INVESTIGATIONS_DB, OPERATIVE_MODEL
 from hi.ui.documents import document_url
+from hi.ui.investigations import resume, save, saved_names
 
 st.set_page_config(page_title="Whodunit", layout="wide")
 
@@ -33,7 +35,7 @@ def _context():
 @st.cache_resource
 def _checkpointer():
     """One for all models, so an investigation survives a model change."""
-    return checkpointer()
+    return checkpointer(INVESTIGATIONS_DB)
 
 
 @st.cache_resource
@@ -101,13 +103,33 @@ def _document_line(article):
 
 
 def sidebar():
+    """The model, and a place for the investigation controls above it,
+    filled once the graph for the model exists."""
     with st.sidebar:
         st.title("Whodunit")
-        if st.button("New investigation"):
-            st.session_state.thread_id = uuid.uuid4().hex
-            st.rerun()
+        controls = st.container()
         names = _tool_models()
-        return st.selectbox("Model", names, index=names.index(OPERATIVE_MODEL))
+        return st.selectbox("Model", names, index=names.index(OPERATIVE_MODEL)), controls
+
+
+def _switch(thread_id):
+    st.session_state.thread_id = thread_id
+    st.rerun()
+
+
+def investigation_controls(graph, state):
+    """New investigation, continue a saved one, save this one."""
+    if st.button("New investigation"):
+        _switch(uuid.uuid4().hex)
+    name = st.selectbox("Saved investigations", saved_names(graph), index=None,
+                        placeholder="Choose one")
+    if st.button("Continue", disabled=name is None):
+        _switch(resume(graph, name))
+    new_name = st.text_input("Save this investigation as").strip()
+    if st.button("Save", disabled=not (new_name and state.get("messages"))):
+        save(graph, st.session_state.thread_id, new_name)
+        st.toast(f"Saved as {new_name!r}")
+        st.rerun()   # the new name in the list
 
 
 def run_turn(graph, text, config, context):
@@ -126,8 +148,11 @@ def main():
     st.session_state.setdefault("thread_id", uuid.uuid4().hex)
     config = {"configurable": {"thread_id": st.session_state.thread_id}}
     context = _context()
-    graph = _graph(sidebar())
+    model, controls = sidebar()
+    graph = _graph(model)
     state = graph.get_state(config).values
+    with controls:
+        investigation_controls(graph, state)
     st.sidebar.caption(f"Cost so far: {state.get('cost', 'nothing yet')}")
     messages, retrieved = state.get("messages", []), state.get("retrieved_doc_ids", set())
     articles = context.index.articles

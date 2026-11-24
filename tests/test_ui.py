@@ -1,4 +1,9 @@
+from langchain_core.messages import AIMessage, HumanMessage
+
+from hi.agent.graph import build_graph, checkpointer
 from hi.ui.documents import render_document
+from hi.ui.investigations import resume, save, saved_names
+from test_agent import ScriptedModel, context  # noqa: F401 (fixture)
 
 
 def test_render_document_escapes_archive_text():
@@ -8,3 +13,27 @@ def test_render_document_escapes_archive_text():
     page = render_document(article)
     assert "<script>" not in page and "&lt;script&gt;" in page and "&lt;b&gt;Titre" in page
     assert page.count("<p>") >= 2 and "Reconstructed document" in page and ", p. " not in page
+
+
+def _texts(graph, thread_id):
+    return [m.text for m in graph.get_state({"configurable": {"thread_id": thread_id}}).values["messages"]]
+
+
+def test_saved_investigation_is_a_snapshot(context, tmp_path):
+    replies = iter([AIMessage(t) for t in ("First.", "Second.", "Third.")])
+    graph = build_graph(ScriptedModel(messages=replies), checkpointer=checkpointer(tmp_path / "db.sqlite"))
+    ask = lambda thread, text: graph.invoke({"messages": [HumanMessage(text)]},
+                                            {"configurable": {"thread_id": thread}}, context=context)
+    ask("t1", "One")
+    save(graph, "t1", "case A")
+    ask("t1", "Two")                    # the snapshot does not follow the thread
+    thread = resume(graph, "case A")
+    cost = lambda t: graph.get_state({"configurable": {"thread_id": t}}).values["cost"]
+    assert cost(thread) == cost("saved:case A") and cost(thread).calls == 1
+    assert _texts(graph, thread) == ["One", "First."]
+    ask(thread, "Three")                # nor the thread continued from it
+    assert _texts(graph, thread) == ["One", "First.", "Three", "Third."]
+    assert _texts(graph, "saved:case A") == ["One", "First."]
+    save(graph, "t1", "case A")         # the same name replaces the snapshot
+    assert _texts(graph, "saved:case A") == ["One", "First.", "Two", "Second."]
+    assert saved_names(graph) == ["case A"]

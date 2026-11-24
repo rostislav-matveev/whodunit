@@ -462,9 +462,17 @@ progress in `st.status`.
 
 ### Persistence
 
-A LangGraph `InMemorySaver`, created in `st.cache_resource` and passed
-only when compiling the outer graph (the subgraph inherits it). One
-`thread_id` per investigation, kept in `session_state`. SQLite later.
+A LangGraph `SqliteSaver` on `data/investigations.sqlite` (tests and
+the console use an `InMemorySaver`), created in `st.cache_resource` and
+passed only when compiling the outer graph (the subgraph inherits it).
+One `thread_id` per investigation, kept in `session_state`.
+
+**Saved investigations** are snapshots: Save copies the current
+thread's state to the thread `saved:<name>` (a name used again replaces
+the snapshot), and Continue copies a snapshot to a new thread, so a
+snapshot never changes and can be continued again, like a saved game.
+The names are in a table `saved_investigations` of the same database.
+Unsaved threads stay in the database but are not listed.
 
 ### Tests without API calls
 
@@ -589,20 +597,22 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   term gating, per-turn limits counting parallel calls, cost after each
   model call, the dynamic system prompt; `build_operative`), `graph`
   (`input_guard → operative → output_guard`, `safe_fallback`;
-  `checkpointer()`), `console` (the `hi` chat with `/casebook`, `/cost`,
-  `/quit`; `load_context` and `tool_calls` are shared with the app).
+  `checkpointer(path=None)`, SQLite when given a path), `console` (the
+  `hi` chat with `/casebook`, `/cost`, `/quit`; `load_context` and
+  `tool_calls` are shared with the app).
   The casebook is plain dicts; tools return deltas. `input_guard` replies
   with the refusal itself and ends the turn (no separate `refuse` node).
   The router and the judge come later.
 - **`src/hi/ui/`**: `documents` (`render_document`, plain escaped HTML
   without paper styling or highlights yet; `document_url` writes
-  `static/rendered/<id>.html` on first use).
+  `static/rendered/<id>.html` on first use), `investigations`
+  (`save`, `resume`, `saved_names`; see Persistence).
 - **`app.py`**: the minimal Streamlit UI (`uv run streamlit run
   app.py`): chat in a fixed-height box with each reply's tool calls in
   an expander, citations as links to the documents, a list of the
   documents found (latest first), and in the sidebar New investigation,
-  the model (those that can call tools) and the running cost. Index,
-  embedder, checkpointer and one graph per model are `st.cache_resource`;
+  the saved investigations with Continue, Save under a name, the model
+  (those that can call tools) and the running cost. Index, embedder, checkpointer and one graph per model are `st.cache_resource`;
   `static/` must exist when the server starts (`static/.gitkeep`).
 
 ## Project layout
@@ -672,7 +682,7 @@ Thin end-to-end slice first, then deepen.
 
 13. Evaluation suite and security tests; README with source list and
     planted-document note.
-14. Optional: voice input, SQLite checkpointer.
+14. Optional: voice input.
 
 ## Interaction design
 
@@ -827,8 +837,6 @@ Transcription options:
 
 ## Open decisions
 
-- Casebook persistence: session only, or saved per investigation
-  (checkpointer type: in-memory or SQLite).
 - Exact cut-off date and how much French material to include.
 - French quality of `gpt-4.1-mini` cleaning: on the PleIAs mini-corpus
   it was good, but it once changed a fact in a garbled multi-column
