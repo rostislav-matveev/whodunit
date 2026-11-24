@@ -14,8 +14,9 @@ PROJECT_DIR = Path(__file__).resolve().parents[2] # src/hi/static.py -> project 
 CASE_DIR = PROJECT_DIR / "cases" / "mona_lisa"
 INDEX_DIR = PROJECT_DIR / "data" / "index"
 AMERICAN_STORIES_DIR = PROJECT_DIR / "data" / "american_stories" # year archives, matches
+GATED_TERMS_FILE = CASE_DIR / "gated_terms.yaml"
 
-__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR"]
+__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "GATED_TERMS_FILE"]
 
 ################################################################################
 ### Models by purpose, short names as keys of models.Models

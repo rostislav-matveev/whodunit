@@ -1,0 +1,6 @@
+# Answer-key terms, refused in tool arguments and replies until a search
+# returns text containing them. Terms only, never the solution; loaded by
+# middleware and guards, never put into the state or a prompt.
+# entity: [variants]; any variant discovers the whole entity.
+# Phase A holds only the thief; Phase B adds addresses, file numbers etc.
+thief: [Peruggia, Perugia, Vincenzo Peruggia, Vincent Perugia]

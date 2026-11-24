@@ -522,7 +522,7 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
 ## Existing modules
 
 - **`src/hi/__init__.py`**: console logging setup, `PROJECT_NAME =
-  "Whodunit"`, placeholder `main()` (console script `hi`).
+  "Whodunit"`, `main()` (console script `hi`) runs the console chat.
 - **`src/hi/prompts.py`**: `PromptTemplate(str)`, a format string
   validated at creation (named fields only, no positional ones).
   `fill(mapping=(), /, **kwargs)` fills the given fields and keeps the
@@ -568,7 +568,25 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   stemmed for both languages), `gating`, `locks`, `chunking` (Docling),
   `embeddings`, `index` (build, save, load), `search` (RRF over cosine and
   BM25 after the `allowed` mask; articles ranked by best chunk).
-- Subpackages `tools`, `agent`, `ui`: empty so far.
+- **`src/hi/tools/`**: `search` (`search_case_file` with language and
+  date filters; locks and filters as the pre-ranking mask; the model gets
+  whole articles up to `FULL_ARTICLE_MAX_TOKENS`, else matched chunks with
+  neighbours; updates `retrieved_doc_ids` and `discovered`), `casebook`
+  (`add_conjecture`, `add_suspect`, `add_evidence` with the quote check,
+  `set_status`, `focus_conjecture`, `unfocus`; IDs `C…`/`S…` from the
+  tool call ID, so parallel calls cannot collide).
+- **`src/hi/agent/`**: `state` (`CaseState`, the `merge_by_id` and
+  `union` reducers, `Context` with index, embedder, gated terms and
+  in-world date, passed as the run context and never checkpointed),
+  `guards` (`input_refusal`, `reply_problems`), `operative` (middleware:
+  term gating, per-turn limits counting parallel calls, cost after each
+  model call, the dynamic system prompt; `build_operative`), `graph`
+  (`input_guard → operative → output_guard`, `safe_fallback`;
+  `checkpointer()`), `console` (the `hi` chat with `/casebook`, `/cost`).
+  The casebook is plain dicts; tools return deltas. `input_guard` replies
+  with the refusal itself and ends the turn (no separate `refuse` node).
+  The router and the judge come later.
+- Subpackage `ui`: empty so far.
 
 ## Project layout
 

@@ -34,4 +34,5 @@ _msg.setLevel(logging.INFO)
 
 
 def main() -> None:
-    print("Hello from hi!")
+    from .agent.console import main as console   # slow imports, only when run
+    console()

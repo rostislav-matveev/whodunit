@@ -1,4 +1,7 @@
-# The Mona Lisa case. Briefing and in-world date come with Phase B.
+# The Mona Lisa case. The briefing comes with Phase B.
+
+# The operative's "today"
+in_world_date: 1 December 1913
 
 search:
   # Nothing published later goes into the corpus, retrospectives included
