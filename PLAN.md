@@ -55,7 +55,14 @@ from evidence, we plant a chain of reconstructed documents (below).
   loc.gov blocks scripted requests, so the 1911–1913 archives are
   downloaded and filtered locally by the English keywords
   (`uv run python -m hi.corpus.american_stories`, about 20 GB).
-- French: newspapers from Gallica (BnF, SRU API).
+- French: newspapers from Gallica (BnF). Gallica blocks scripted
+  requests too (Cloudflare), so the French mini-corpus comes from
+  `PleIAs/French-PD-Newspapers` on Hugging Face: Gallica's OCR, one row
+  per whole issue (no page numbers or page breaks), issues spread at
+  random over 320 parquet files (287 GB, about 4% of rows in
+  1911–1913). The mini-corpus used 3 files: 18 articles from 14 issues,
+  cut out with keyword windows (`archive: pleias`, `page: null`, URL of
+  the issue on Gallica). The full corpus needs a scan of all files.
 - All 1911–1913 press is public domain, so the articles (raw and cleaned
   text) are committed to the repository. Keep a source list (title, date,
   page, URL) in the README.
@@ -813,8 +820,10 @@ Transcription options:
 - Casebook persistence: session only, or saved per investigation
   (checkpointer type: in-memory or SQLite).
 - Exact cut-off date and how much French material to include.
-- French quality of `gpt-4.1-mini` cleaning: test on 3–4 Gallica pages
-  first; fall back to `mistralai/mistral-large-4-0` if weak.
+- French quality of `gpt-4.1-mini` cleaning: on the PleIAs mini-corpus
+  it was good, but it once changed a fact in a garbled multi-column
+  passage (rejected at score 68), so French articles below the
+  threshold need a look; `mistralai/mistral-large-4-0` is the fallback.
 
 ---
 
