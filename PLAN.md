@@ -62,7 +62,13 @@ from evidence, we plant a chain of reconstructed documents (below).
   random over 320 parquet files (287 GB, about 4% of rows in
   1911–1913). The mini-corpus used 3 files: 18 articles from 14 issues,
   cut out with keyword windows (`archive: pleias`, `page: null`, URL of
-  the issue on Gallica). The full corpus needs a scan of all files.
+  the issue on Gallica). For the full corpus,
+  `uv run python -m hi.corpus.pleias` reads every file once (the whole
+  287 GB, about 3 hours), keeps all issues of the case's years in
+  `data/pleias/issues/` (about 9 GB), and writes the issues matching a
+  French keyword, full dates within the search dates only, to
+  `data/pleias/matches.jsonl`. Reruns read only files not yet kept, so
+  changed keywords need no download.
 - All 1911–1913 press is public domain, so the articles (raw and cleaned
   text) are committed to the repository. Keep a source list (title, date,
   page, URL) in the README.
@@ -526,7 +532,7 @@ kept simple and minimal. All parameters above are hardcoded: models,
 chunker and thresholds in `hi.static`, keywords and dates in
 `case.yaml`. One page, three steps:
 
-1. **Fetch**: search the American Stories matches and Gallica with the
+1. **Fetch**: search the American Stories and PleIAs matches with the
    keyword groups; show the hits to tick which to keep.
 2. **Extract and clean**: run the LLM pass; show the raw window beside
    the cleaned article with its match score; accept, edit or reject.
@@ -574,10 +580,9 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   extraction cost.
 - **`src/hi/corpus/`**: `american_stories` (downloads the year archives
   and writes the articles matching an English keyword to
-  `data/american_stories/<year>.jsonl`), `fetch` (hits from those
-  matches; Gallica search and page OCR written against the live API but
-  **untested**, as it blocked scripted requests from the development
-  machine), `extract` (keyword windows, LLM cut-out or cleaning only,
+  `data/american_stories/<year>.jsonl`), `pleias` (the same for the
+  French issues, see Sources), `fetch` (hits from both match files,
+  spread over the dates; raw text of a hit), `extract` (keyword windows, LLM cut-out or cleaning only,
   per-paragraph fuzzy alignment giving span and score),
   `dedup`, `ids`, `articles` (front matter files, `accept_article` with
   merging of copies), `app` (the side tool). Search settings are in
@@ -632,6 +637,7 @@ cases/mona_lisa/
 data/                       generated, ignored
     index/                  embeddings.npy, chunks.jsonl, articles.jsonl, meta.json
     american_stories/       year archives and <year>.jsonl keyword matches
+    pleias/                 issues/ of the case years, matches.jsonl
 static/rendered/            HTML documents served to browser tabs (generated, ignored)
 .streamlit/config.toml      enableStaticServing, server.address
 src/hi/

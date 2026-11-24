@@ -14,11 +14,12 @@ PROJECT_DIR = Path(__file__).resolve().parents[2] # src/hi/static.py -> project 
 CASE_DIR = PROJECT_DIR / "cases" / "mona_lisa"
 INDEX_DIR = PROJECT_DIR / "data" / "index"
 AMERICAN_STORIES_DIR = PROJECT_DIR / "data" / "american_stories" # year archives, matches
+PLEIAS_DIR = PROJECT_DIR / "data" / "pleias"   # French issues of the case years, matches
 GATED_TERMS_FILE = CASE_DIR / "gated_terms.yaml"
 RENDERED_DIR = PROJECT_DIR / "static" / "rendered"     # documents opened in browser tabs
 INVESTIGATIONS_DB = PROJECT_DIR / "data" / "investigations.sqlite"   # checkpoints, saved names
 
-__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "GATED_TERMS_FILE",
+__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "PLEIAS_DIR", "GATED_TERMS_FILE",
             "RENDERED_DIR", "INVESTIGATIONS_DB"]
 
 ################################################################################
@@ -50,10 +51,11 @@ DEDUP_THRESHOLD = 70            ### rapidfuzz score on the openings: copies of a
 DEDUP_OPENING_WORDS = 50        ### words compared as an article's opening
 DOC_ID_HEX_LENGTH = 16          ### first hex digits of the SHA-256
 AMERICAN_STORIES_REPO = "dell-research-harvard/AmericanStories"  ### Hugging Face dataset
+PLEIAS_REPO = "PleIAs/French-PD-Newspapers"                       ### Hugging Face dataset
 
 __all__ += ["HITS_PER_KEYWORD", "CLEANING_WINDOW_TOKENS", "CHARS_PER_TOKEN",
             "FUZZY_ACCEPT_THRESHOLD", "DEDUP_THRESHOLD", "DEDUP_OPENING_WORDS",
-            "DOC_ID_HEX_LENGTH", "AMERICAN_STORIES_REPO"]
+            "DOC_ID_HEX_LENGTH", "AMERICAN_STORIES_REPO", "PLEIAS_REPO"]
 
 ################################################################################
 ### Retrieval
