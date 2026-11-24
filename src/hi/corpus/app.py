@@ -87,8 +87,9 @@ def _extract_page(model, hit, pending):
 
 
 def _extract(hits):
-    from hi.llm import chat_model   # needs the API key, so only when used
-    model = chat_model(CLEANING_MODEL, temperature=CLEANING_TEMPERATURE)
+    from hi.llm import CostTracker, chat_model   # needs the API key, so only when used
+    tracker = st.session_state.setdefault("cost", CostTracker())
+    model = chat_model(CLEANING_MODEL, temperature=CLEANING_TEMPERATURE, callbacks=[tracker])
     pending = st.session_state.setdefault("pending", {})
     progress = st.progress(0.0)
     for n, hit in enumerate(hits, 1):
@@ -126,6 +127,8 @@ def extract_step():
     kept = st.session_state.get("kept", [])
     if st.button(f"Extract articles from {len(kept)} pages", disabled=not kept):
         _extract(kept)
+    if "cost" in st.session_state:
+        st.caption(f"Extraction so far: {st.session_state.cost.total}")
     for key, item in list(st.session_state.get("pending", {}).items()):
         _review(key, item)
 

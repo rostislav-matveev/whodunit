@@ -543,7 +543,13 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
   retrieval and per-turn limits) and paths (`PROJECT_DIR`, `CASE_DIR`,
   `INDEX_DIR`); no side effects on import.
 - **`src/hi/llm.py`**: `chat_model(name, **kwargs)`, a `ChatOpenAI` for
-  OpenRouter; cost tracking still to come (Step 1).
+  OpenRouter. `Cost` (calls, input/cached/output/reasoning tokens, USD;
+  `+` adds), `add_costs` (state reducer), `cost_of(ai_message)`, and
+  `CostTracker`, a callback summing the calls of the models it is
+  passed to. The cost is what OpenRouter reports it billed, which can be
+  several times the listed price when it routes to a pricier provider;
+  the listed `Pricing` is only the fallback. The corpus app shows the
+  extraction cost.
 - **`src/hi/corpus/`**: `american_stories` (downloads the year archives
   and writes the articles matching an English keyword to
   `data/american_stories/<year>.jsonl`), `fetch` (hits from those
@@ -596,7 +602,7 @@ Thin end-to-end slice first, then deepen.
 **Phase A: thin slice (about 6–8 h)**
 
 1. Foundations: dependencies, `llm.py` (OpenRouter `ChatOpenAI` factory
-   from `Models`), cost tracking from `usage_metadata` and `Pricing`,
+   from `Models`), cost tracking from `usage_metadata` and the billed cost,
    smoke test.
 2. Mini-corpus: 10–15 Chronicling America articles, a draft of P1.
 3. Indexing and retrieval: side tool, chunking, embeddings, BM25,
