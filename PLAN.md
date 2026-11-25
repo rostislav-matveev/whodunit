@@ -190,11 +190,11 @@ the previous one.
 
 | Step | Document | Found by | Key to the next step |
 |---|---|---|---|
-| Anchor (real) | 1911 press: glass cases recently fitted by a contractor's workmen; police questioning staff and workmen; a thumbprint on the glass **(verify which details were in the press)** | ordinary searches | someone who worked on the glass is a suspect |
-| P1 | The contractor's list of workmen on the Louvre glazing job, 1910–11 | the contractor's name or the glazing work | names and addresses, including "Perugia, Vincent, glazier, Italian" |
-| P2 | Police memo on routine interviews with former workmen, December 1911: "Lodger cooperative, nothing notable. Small room, a large trunk." | the address or name from P1 | the number of an earlier identification file |
-| P3 | Identification record from an earlier arrest, with fingerprints | the file number from P2 | the fingerprint index is sorted by right-hand prints, so the thumbprint on the glass was never compared |
-| P4 (decisive) | A letter offering to "return" the painting to Italy, signed "Leonardo", with the sender's address matching P1/P2 | the address, the signature, the Italy connection | the solution |
+| Anchor (real) | 1911 press: the paintings had been put under glass (Journal des débats 3 Oct 1911); a left-thumb print on the glass matched none of 182 employees (Le Petit Journal 26 Aug 1911); the thief "no longer belongs" to the staff (La Lanterne 29 Aug 1911). No firm or workman is named before the cut-off | ordinary searches | someone who worked on the glazing is a suspect |
+| P1 | The contractor Gobier's list of workmen on the Louvre glazing, Oct 1910 – Jan 1911 | the glazing work (no lock: the anchor gives a topic, not a name) | the firm, and "Peruggia, Vincenzo, house painter, 5 rue de l'Hôpital-Saint-Louis", last at the Louvre 24 Jan 1911 |
+| P2 | Sûreté memo on routine interviews with former workmen, October 1911: room 63, a small room with a dark closet; two hours late to work on 21 Aug; ignored two summonses to give prints; "known to the identification service, file no. …" | the name or address from P1 | the file number (invented: the real one is unknown) |
+| P3 | Identification card from his conviction of 8 Feb 1909 (prohibited weapon) | the file number from P2 | the cards carry right-hand prints only, so the left thumb on the glass was never compared |
+| P4 (decisive) | His real letter of 25 Nov 1913 from Paris to the Rome auctioneer Corvisieri, offering the painting for its return to Italy, signed "Leonardo", answers to the poste restante at place de la République | the content (an offer to return a painting to Italy), behind its lock: no detail of P1–P3 occurs in the real letter | the solution |
 
 #### Design rules for the chain
 

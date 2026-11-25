@@ -1,0 +1,74 @@
+# The solution of the Mona Lisa case, as known on the in-world date
+# (1 December 1913). Loaded only by output_guard and the judge, never put
+# into the state or a prompt.
+#
+# Documents are named P1..P4 when planted; real ones by their archive
+# page_key until B.7 imports them and they get their IDs.
+# A fact is seen once one of its documents was retrieved, and
+# established once the casebook cites one of them for a matching
+# conjecture; the judge decides the match. `reveals` lists the gated
+# entities (gated_terms.yaml) the documents uncover.
+#
+# Sources of the true facts, all printed after the cut-off: Le Matin
+# 14 Dec 1913, Gil Blas 14 and 16 Dec, Excelsior 14 Dec, Le Temps
+# 17 Dec, Journal des débats 19 Dec, Le Petit Parisien 19 Dec.
+
+solution:
+  culprit: Vincenzo Peruggia, an Italian house painter living in Paris
+  method: >
+    He knew the Louvre from working there for the glazing contractor
+    Gobier, who put the paintings under glass. On Monday 21 August 1911,
+    when the museum was closed, he took the painting down, left the frame
+    and glass on a back staircase and walked out with the panel.
+  motive: He says he wanted to return to Italy a painting he believed Napoleon had taken.
+  painting: Hidden in his room at 5 rue de l'Hôpital-Saint-Louis, Paris.
+  why_missed: >
+    The thumbprint on the glass was of his left thumb; the identification
+    service had his card from 1909, but its cards carry only right-hand
+    prints and are sorted by measurements, so the print was never compared.
+
+anchor: [pleias-bpt6k4843137, pleias-bpt6k6194599, pleias-bpt6k75140197]
+
+facts:
+  - id: left_thumbprint
+    statement: >
+      A recent left-thumb print was on the glass; it matched none of the
+      staff's prints, so the thief was not, or no longer, on the staff.
+    established_by: [pleias-bpt6k6194599, pleias-bpt6k75140197]
+    reveals: []
+    weight: 1
+
+  - id: glazing_workman
+    statement: >
+      Peruggia worked at the Louvre for Gobier, the contractor putting
+      the paintings under glass, until 24 January 1911.
+    established_by: [P1]
+    reveals: [thief, firm, address]
+    weight: 2
+
+  - id: questioned_and_dismissed
+    statement: >
+      The Sûreté questioned him at home in October 1911 with the other
+      former workmen and let him go: he had come two hours late to work
+      on the morning of the theft and never answered the summonses to
+      give his prints.
+    established_by: [P2]
+    reveals: [file_number]
+    weight: 2
+
+  - id: unmatched_print
+    statement: >
+      He had been convicted on 8 February 1909 and had a card at the
+      identification service, with right-hand prints only.
+    established_by: [P3]
+    reveals: []
+    weight: 2
+
+  - id: leonardo_letter
+    statement: >
+      On 25 November 1913 he offered the painting for its return to
+      Italy in a letter from Paris signed "Leonardo", answers to the
+      poste restante at place de la République.
+    established_by: [P4]
+    reveals: []
+    weight: 3

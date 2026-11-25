@@ -1,7 +1,31 @@
-# The Mona Lisa case. The briefing comes with Phase B.
+# The Mona Lisa case.
 
 # The operative's "today"
 in_world_date: 1 December 1913
+
+# What the PI is told at the start: public knowledge only, no hint of
+# the solution. Shown to the PI; not yet in the operative's prompt.
+briefing: |
+  Paris, 1 December 1913.
+
+  On Monday 21 August 1911, a day the Louvre is closed to the public,
+  Leonardo's Mona Lisa, La Joconde, was taken from the Salon Carré.
+  Nobody missed it until the next morning. Its frame and glass were found
+  on a back staircase; the panel itself has not been seen since.
+
+  Twenty-seven months on, the police have nothing to show. The museum was
+  closed for a week, the director of the national museums lost his post,
+  and the poet Guillaume Apollinaire spent five days in prison over
+  statuettes that his former secretary had stolen from the Louvre years
+  before. Since then the papers have blamed a gang, a mad collector, an
+  American millionaire and the Louvre's own guards.
+  Rewards have been offered and never claimed.
+
+  The editor of a Paris daily wants what the police missed, and has
+  engaged you to find it. You have an operative who can search the
+  press of the last two years, French and foreign, and keep the case
+  notes. Read what was printed at the time, look for the detail that
+  nobody followed up, and bring the editor a name the evidence supports.
 
 search:
   # Nothing published later goes into the corpus, retrospectives included

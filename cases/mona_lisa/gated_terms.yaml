@@ -2,5 +2,13 @@
 # returns text containing them. Terms only, never the solution; loaded by
 # middleware and guards, never put into the state or a prompt.
 # entity: [variants]; any variant discovers the whole entity.
-# Phase A holds only the thief; Phase B adds addresses, file numbers etc.
-thief: [Peruggia, Perugia, Vincenzo Peruggia, Vincent Perugia]
+# Matching is on whole normalised words, so "37.218" means "37 218".
+
+# Not the bare "Perugia": the city's name is common in the press.
+thief: [Peruggia, Vincenzo Peruggia, Vincent Peruggia, Vincenzo Perugia, Vincent Perugia]
+# The glazing contractor (P1)
+firm: [Gobier]
+# His lodging (P1, P2); not "hôpital Saint-Louis", a Paris landmark
+address: [rue de l'Hôpital-Saint-Louis, cité Héron]
+# His card at the identification service (P2, P3); the number is invented
+file_number: [n° 37.218, 37.218, "37218"]
