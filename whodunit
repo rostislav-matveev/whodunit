@@ -1,0 +1,4 @@
+#!/bin/sh
+cd $(dirname $0)
+uv run streamlit run app.py --client.toolbarMode minimal
+# uv run streamlit run app.py 
