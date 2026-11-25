@@ -42,3 +42,18 @@ def test_french_search_reads_the_matches(tmp_path, monkeypatch):
         fetch.search_keyword("theft", "fr", "Joconde", "1911-08-21", "1913-12-10")
     (tmp_path / "matches.jsonl").write_text('{"date": "1911-08-23", "keywords": ["Joconde"]}\n')
     assert fetch.search_keyword("theft", "fr", "Joconde", "1911-08-21", "1913-12-10")[0]["group"] == "theft"
+
+
+def test_files_without_metadata_are_dated_from_the_text(tmp_path):
+    undated = pa.table({ "file_id": ["u1", "u2", "u3"], "title": pa.nulls(3), "date": pa.nulls(3),
+                         "complete_text": [ "LE SOIR Mardi 22 août 1911. La Joconde a disparu.",
+                                            "Revue de 1925. La Joconde.",
+                                            "1912 ... la Joconde, sans date lisible." ] })
+    kept = pleias.keep_years(undated, ["1911", "1912", "1913"])
+    assert kept["file_id"].to_pylist() == ["u1", "u3"]
+    assert pleias.text_date("Dimanche 1er décembre 1913") == "1913-12-01"
+    pq.write_table(kept, tmp_path / "gallica_presse_241.parquet")
+    hits = list(pleias.file_matches(tmp_path / "gallica_presse_241.parquet", TERMS, "1911-08-21", "1913-12-10"))
+    assert [(h["file_id"], h["date"], h["newspaper"]) for h in hits] == [
+        ("u1", "1911-08-22", pleias.UNKNOWN_NEWSPAPER)]
+    assert hits[0]["dated_from_text"]

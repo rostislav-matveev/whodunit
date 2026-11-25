@@ -69,6 +69,18 @@ from evidence, we plant a chain of reconstructed documents (below).
   French keyword, full dates within the search dates only, to
   `data/pleias/matches.jsonl`. Reruns read only files not yet kept, so
   changed keywords need no download.
+  Files 241–320 (80 files, 1.19 million issues, 40% of the dataset)
+  have no metadata, only ID and text: the scan keeps their issues with
+  a case year in the first 3,000 characters, and matching dates them
+  from the first French date there, the masthead (`text_date`; about
+  two thirds get a date, the others are left out). Their hits have
+  `dated_from_text: true` and the newspaper `Unknown newspaper`, to be
+  corrected by hand when an article is accepted.
+  Dates can be wrong both ways: at least nine matching issues dated
+  before the cut-off report the arrest (Dec 1913), most of them dated
+  from the text, one (Le Monde illustré, bpt6k42216503) by the dataset's
+  own metadata. The cut-off check therefore also drops any real article
+  containing a variant of the thief's name.
 - All 1911–1913 press is public domain, so the articles (raw and cleaned
   text) are committed to the repository. Keep a source list (title, date,
   page, URL) in the README.

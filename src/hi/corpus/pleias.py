@@ -36,11 +36,21 @@ _COLUMNS = ["file_id", "title", "date", "complete_text"]
 _ISSUES = PLEIAS_DIR / "issues"
 
 
+_HEAD_CHARS = 3000   # the start of an issue, where the masthead gives its date
+
+
 def keep_years(table, years):
-    """Rows whose date (YYYY, YYYY-MM or YYYY-MM-DD) is in one of the
-    years, given as strings."""
-    year = pc.utf8_slice_codeunits(table["date"], 0, 4)
-    return table.filter(pc.is_in(year, value_set=pa.array(years)))
+    """Rows of the years, given as strings: by their date (YYYY, YYYY-MM
+    or YYYY-MM-DD), or, in the files without metadata (only ID and text),
+    by one of the years in the start of the text; those are dated from
+    the text when matching."""
+    ### a column without any value has the type null in those files
+    table = table.cast(pa.schema([(name, pa.string()) for name in table.column_names]))
+    if table["date"].null_count < table.num_rows:
+        year = pc.utf8_slice_codeunits(table["date"], 0, 4)
+        return table.filter(pc.is_in(year, value_set=pa.array(years)))
+    head = pc.utf8_slice_codeunits(table["complete_text"], 0, _HEAD_CHARS)
+    return table.filter(pc.match_substring_regex(head, rf"\b({'|'.join(years)})\b"))
 
 
 def _scan_file(fs, name, years):
@@ -81,14 +91,33 @@ __all__ += ["keep_years", "scan"]
 ### Matching the kept issues
 import json
 
+import re
+
+from ..retrieval.text import words
 from .american_stories import keyword_terms, matching_keywords
+
+_MONTHS = { "janvier": 1, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7,
+            "aout": 8, "septembre": 9, "octobre": 10, "novembre": 11, "decembre": 12 }
+### '22 août 1911', '1er décembre 1913', in normalised words
+_DATE = re.compile(rf"\b(\d{{1,2}})(?:er)? ({'|'.join(_MONTHS)}) (\d{{4}})\b")
+UNKNOWN_NEWSPAPER = "Unknown newspaper"
+
+
+def text_date(text):
+    """ISO date of the first French date in the start of an issue, or
+    None. For the issues without metadata: the masthead comes first."""
+    if m := _DATE.search(" ".join(words(text[:_HEAD_CHARS]))):
+        day, month, year = int(m[1]), _MONTHS[m[2]], m[3]
+        return f"{year}-{month:02}-{day:02}" if 1 <= day <= 31 else None
+    return None
 
 
 def _hit(row, source, keywords):
     """A fetch hit for a whole issue; it has no page number."""
+    ### titles read like "Le Petit Parisien : journal quotidien du soir"
+    newspaper = (row["title"] or "").split(" : ")[0] or UNKNOWN_NEWSPAPER
     return { "archive": "pleias", "page_key": f"pleias-{row['file_id']}",
-             ### titles read like "Le Petit Parisien : journal quotidien du soir"
-             "newspaper": row["title"].split(" : ")[0], "date": row["date"], "page": None,
+             "newspaper": newspaper, "date": row["date"], "page": None,
              "url": f"https://gallica.bnf.fr/ark:/12148/{row['file_id']}", "lang": "fr",
              "file_id": row["file_id"], "source": source, "keywords": keywords }
 
@@ -96,13 +125,17 @@ def _hit(row, source, keywords):
 def file_matches(path, terms, start, end):
     """Hits of the issues in a kept file, dated start to end, that match
     a keyword of {keyword: terms}. Only full dates: a monthly issue
-    dated '1913-12' may be later than the cut-off."""
+    dated '1913-12' may be later than the cut-off. Issues without
+    metadata are dated from their text, and their hits say so."""
     table = pq.read_table(path)
     for row in table.to_pylist():
+        dated_from_text = row["date"] is None
+        if dated_from_text:
+            row["date"] = text_date(row["complete_text"]) or ""
         if len(row["date"]) != 10 or not start <= row["date"] <= end:
             continue
         if found := matching_keywords(row["complete_text"] or "", terms):
-            yield _hit(row, path.name, found)
+            yield _hit(row, path.name, found) | ({"dated_from_text": True} if dated_from_text else {})
 
 
 def match(terms, start, end):
@@ -126,7 +159,7 @@ def issue_text(hit):
     return table["complete_text"][0].as_py()
 
 
-__all__ += ["file_matches", "match", "issue_text"]
+__all__ += ["UNKNOWN_NEWSPAPER", "text_date", "file_matches", "match", "issue_text"]
 
 ################################################################################
 ### Run as a script
