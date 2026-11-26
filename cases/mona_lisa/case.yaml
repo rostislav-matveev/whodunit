@@ -30,7 +30,7 @@ briefing: |
 search:
   # Nothing published later goes into the corpus, retrospectives included
   start: "1911-08-21"
-  end: "1913-12-10"
+  end: "1913-11-30"
   # Groups whose articles are always reviewed by hand; the others are
   # accepted automatically when they pass the fuzzy check
   manual_review: [theft]

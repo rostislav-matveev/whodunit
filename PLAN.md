@@ -44,8 +44,9 @@ from evidence, we plant a chain of reconstructed documents (below).
 
 ### Real documents
 
-- Cut-off: **before about 10 December 1913** (search range 1911-08-21 →
-  1913-12-10). Nothing later goes in, including retrospectives.
+- Cut-off: **30 November 1913**, the eve of the in-world date (search
+  range 1911-08-21 → 1913-11-30). Nothing later goes in, including
+  retrospectives.
 - **Multilingual**: mostly English press, some French press; planted
   documents in French.
 - English: US newspapers from Chronicling America (Library of Congress),
@@ -858,7 +859,7 @@ Transcription options:
 
 ## Open decisions
 
-- Exact cut-off date and how much French material to include.
+- How much French material to include.
 - French quality of `gpt-4.1-mini` cleaning: on the PleIAs mini-corpus
   it was good, but it once changed a fact in a garbled multi-column
   passage (rejected at score 68), so French articles below the
