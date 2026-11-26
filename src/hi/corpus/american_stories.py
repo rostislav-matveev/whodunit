@@ -26,7 +26,8 @@ __all__ = []
 import re
 import shlex
 
-from ..retrieval.text import words
+from ..retrieval.text import normalise, words
+from ..static import KEYWORD_NEAR_CHARS
 
 
 def _terms(keyword):
@@ -48,7 +49,25 @@ def matching_keywords(text, terms):
              if all(f" {' '.join(term)} " in joined for term in keyword_term_list) ]
 
 
-__all__ += ["keyword_terms", "matching_keywords"]
+def _term_starts(text, term):
+    """Offsets in the text where the term, a list of normalised words,
+    starts. Matches whole words, ignoring case and accents."""
+    found = [(normalise(m[0]), m.start()) for m in re.finditer(r"\w+", text)]
+    n = len(term)
+    return [ found[i][1] for i in range(len(found) - n + 1)
+             if [w for w, _ in found[i:i + n]] == term ]
+
+
+def keyword_positions(text, keyword_term_list, near=KEYWORD_NEAR_CHARS):
+    """Offsets of the keyword's first term where all its other terms
+    occur within `near` characters. In a whole newspaper issue, 'Louvre
+    vol' must mean one story, not a store ad and a burglary far apart."""
+    first, *others = [_term_starts(text, term) for term in keyword_term_list]
+    return [ p for p in first
+             if all(any(abs(q - p) <= near for q in starts) for starts in others) ]
+
+
+__all__ += ["keyword_terms", "matching_keywords", "keyword_positions"]
 
 ################################################################################
 ### Reading a year archive

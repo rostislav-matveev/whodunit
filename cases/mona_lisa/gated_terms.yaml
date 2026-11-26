@@ -11,4 +11,4 @@ firm: [Gobier]
 # His lodging (P1, P2); not "hôpital Saint-Louis", a Paris landmark
 address: [rue de l'Hôpital-Saint-Louis, cité Héron]
 # His card at the identification service (P2, P3); the number is invented
-file_number: [n° 37.218, 37.218, "37218"]
+file_number: [n° 37.218, "37.218", "37218"]

@@ -2,8 +2,8 @@
 # (1 December 1913). Loaded only by output_guard and the judge, never put
 # into the state or a prompt.
 #
-# Documents are named P1..P4 when planted; real ones by their archive
-# page_key until B.7 imports them and they get their IDs.
+# Documents are named P1..P4 when planted; real ones by their article ID
+# in sources/real.
 # A fact is seen once one of its documents was retrieved, and
 # established once the casebook cites one of them for a matching
 # conjecture; the judge decides the match. `reveals` lists the gated
@@ -27,14 +27,15 @@ solution:
     service had his card from 1909, but its cards carry only right-hand
     prints and are sorted by measurements, so the print was never compared.
 
-anchor: [pleias-bpt6k4843137, pleias-bpt6k6194599, pleias-bpt6k75140197]
+# Journal des débats 3 Oct 1911, Le Petit Journal 26 Aug 1911, La Lanterne 29 Aug 1911
+anchor: [73d5570c61f7fdac, d5cc11afa4938573, b64f802bcb081808]
 
 facts:
   - id: left_thumbprint
     statement: >
       A recent left-thumb print was on the glass; it matched none of the
       staff's prints, so the thief was not, or no longer, on the staff.
-    established_by: [pleias-bpt6k6194599, pleias-bpt6k75140197]
+    established_by: [d5cc11afa4938573, b64f802bcb081808]
     reveals: []
     weight: 1
 

@@ -30,7 +30,9 @@ def _spread_matches(paths, keyword, start, end, count):
     evenly over the dates, so that the first weeks do not crowd out the rest."""
     hits = [ json.loads(line) for path in paths
              for line in path.read_text(encoding="utf-8").splitlines() ]
-    hits = sorted( (h for h in hits if keyword in h["keywords"] and start <= h["date"] <= end),
+    ### A French issue dated from its text may be from after the cut-off
+    hits = sorted( (h for h in hits if keyword in h["keywords"] and start <= h["date"] <= end
+                    and not h.get("dated_from_text")),
                    key=lambda h: h["date"] )
     return hits[::max(1, -(-len(hits) // count))]   # ceiling: at most count
 
@@ -58,17 +60,11 @@ def _pleias_search(keyword, start, end, count):
 
 ################################################################################
 ### Both archives
-from ..static import HITS_PER_KEYWORD
+from ..retrieval.gating import entities_in, load_gated_terms
+from ..static import GATED_TERMS_FILE, HITS_PER_KEYWORD
 
 _SEARCH = {"en": _american_stories_search, "fr": _pleias_search}
 _PAGE_TEXT = {"american_stories": _american_stories_text, "pleias": issue_text}
-
-
-def search_keyword(group, lang, keyword, start, end, count=HITS_PER_KEYWORD):
-    """Page hits of one keyword in the archive for its language."""
-    hits = _SEARCH[lang](keyword, start, end, count)
-    _msg.info(f"{keyword!r}: {len(hits)} pages")
-    return [hit | {"group": group, "keyword": keyword} for hit in hits]
 
 
 def page_text(hit):
@@ -77,4 +73,32 @@ def page_text(hit):
     return _PAGE_TEXT[hit["archive"]](hit)
 
 
-__all__ += ["search_keyword", "page_text"]
+_THIEF = {"thief": load_gated_terms(GATED_TERMS_FILE)["thief"]}
+
+
+def _names_thief(hit):
+    """True if the page names the thief: a misdated report of the arrest."""
+    return bool(entities_in(page_text(hit), _THIEF))
+
+
+def search_keyword(group, lang, keyword, start, end, count=HITS_PER_KEYWORD):
+    """Page hits of one keyword in the archive for its language, without
+    the pages that name the thief."""
+    hits = [h for h in _SEARCH[lang](keyword, start, end, count) if not _names_thief(h)]
+    _msg.info(f"{keyword!r}: {len(hits)} pages")
+    return [hit | {"group": group, "keyword": keyword} for hit in hits]
+
+
+def included_hits(entries):
+    """Hits of the pages the case always includes, whatever the sampling
+    (search.include in case.yaml: page_key, group, keyword)."""
+    wanted = {e["page_key"]: e for e in entries}
+    paths = sorted(AMERICAN_STORIES_DIR.glob("*.jsonl")) + [PLEIAS_DIR / "matches.jsonl"]
+    hits = ( json.loads(line) for path in paths
+             for line in path.read_text(encoding="utf-8").splitlines() )
+    return [ hit | {"group": wanted[hit["page_key"]]["group"],
+                    "keyword": wanted[hit["page_key"]]["keyword"]}
+             for hit in hits if hit["page_key"] in wanted ]
+
+
+__all__ += ["search_keyword", "page_text", "included_hits"]

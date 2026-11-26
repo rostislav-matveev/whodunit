@@ -58,13 +58,17 @@ def test_search_spreads_hits_over_dates(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch, "AMERICAN_STORIES_DIR", tmp_path)
     with pytest.raises(FileNotFoundError):
         fetch.search_keyword("theft", "en", "Gioconda", "1911-08-21", "1913-12-10")
-    lines = [ json.dumps({"page_key": f"k{d}", "date": f"1911-09-{d:02}", "title": "", "text": f"t{d}",
+    lines = [ json.dumps({"archive": "american_stories", "page_key": f"k{d}", "date": f"1911-09-{d:02}",
+                          "title": "", "text": f"t{d}" if d != 7 else "Vincenzo Peruggia, the thief",
                           "keywords": ["Gioconda"] if d != 5 else ["Picasso"]})
               for d in range(1, 13) ]
     (tmp_path / "1911.jsonl").write_text("\n".join(lines) + "\n")
     hits = fetch.search_keyword("theft", "en", "Gioconda", "1911-09-02", "1913-12-10", count=3)
-    assert [h["date"] for h in hits] == ["1911-09-02", "1911-09-07", "1911-09-11"]
-    assert hits[0]["group"] == "theft" and fetch.page_text(hits[0] | {"archive": "american_stories"}) == "t2"
+    ### the page that names the thief is a misdated report: left out
+    assert [h["date"] for h in hits] == ["1911-09-02", "1911-09-11"]
+    assert hits[0]["group"] == "theft" and fetch.page_text(hits[0]) == "t2"
+    assert [h["keyword"] for h in fetch.included_hits([{"page_key": "k3", "group": "g", "keyword": "kw"}])] \
+        == ["kw"]
 
 
 def test_raw_text_has_the_headline_first():

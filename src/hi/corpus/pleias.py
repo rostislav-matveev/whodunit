@@ -94,7 +94,7 @@ import json
 import re
 
 from ..retrieval.text import words
-from .american_stories import keyword_terms, matching_keywords
+from .american_stories import keyword_positions, keyword_terms, matching_keywords
 
 _MONTHS = { "janvier": 1, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7,
             "aout": 8, "septembre": 9, "octobre": 10, "novembre": 11, "decembre": 12 }
@@ -122,6 +122,14 @@ def _hit(row, source, keywords):
              "file_id": row["file_id"], "source": source, "keywords": keywords }
 
 
+def _issue_keywords(text, terms):
+    """Keywords of {keyword: terms} in a whole issue; the terms of a
+    multi-word keyword must occur close together. The quick whole-text
+    match goes first, as most issues match no keyword."""
+    return [ keyword for keyword in matching_keywords(text, terms)
+             if len(terms[keyword]) == 1 or keyword_positions(text, terms[keyword]) ]
+
+
 def file_matches(path, terms, start, end):
     """Hits of the issues in a kept file, dated start to end, that match
     a keyword of {keyword: terms}. Only full dates: a monthly issue
@@ -134,7 +142,7 @@ def file_matches(path, terms, start, end):
             row["date"] = text_date(row["complete_text"]) or ""
         if len(row["date"]) != 10 or not start <= row["date"] <= end:
             continue
-        if found := matching_keywords(row["complete_text"] or "", terms):
+        if found := _issue_keywords(row["complete_text"] or "", terms):
             yield _hit(row, path.name, found) | ({"dated_from_text": True} if dated_from_text else {})
 
 

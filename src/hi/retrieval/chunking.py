@@ -9,15 +9,7 @@ from ..static import CHUNK_MAX_TOKENS, EMBEDDING_MODEL
 __all__ = ["chunk_text"]
 
 
-### Docling is slow to import and set up, so both are built on first use.
-@cache
-def _converter():
-    from docling.datamodel.base_models import InputFormat
-    from docling.document_converter import DocumentConverter
-    ### Markdown only, so the PDF pipeline and its models are not loaded
-    return DocumentConverter(allowed_formats=[InputFormat.MD])
-
-
+### Docling is slow to import and set up, so it is built on first use.
 @cache
 def _chunker():
     from docling.chunking import HybridChunker
@@ -27,10 +19,21 @@ def _chunker():
     return HybridChunker(tokenizer=tokenizer, merge_peers=True)
 
 
+def _markdown_document(text):
+    """Docling document of Markdown text. Docling's converter guesses the
+    format from the first bytes, and plain text can pass for a binary
+    format ("ustar" at byte 257 makes a tar archive), so the Markdown
+    backend is called directly."""
+    from docling.backend.md_backend import MarkdownDocumentBackend
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.document import InputDocument
+    stream = BytesIO(text.encode("utf-8"))
+    document = InputDocument(path_or_stream=stream, format=InputFormat.MD,
+                             backend=MarkdownDocumentBackend, filename="article.md")
+    return MarkdownDocumentBackend(document, stream).convert()
+
+
 def chunk_text(text):
     """Chunks of an article's text, at most CHUNK_MAX_TOKENS each;
     short neighbouring paragraphs are merged, long ones split."""
-    from docling_core.types.io import DocumentStream
-    stream = DocumentStream(name="article.md", stream=BytesIO(text.encode("utf-8")))
-    document = _converter().convert(stream).document
-    return [chunk.text for chunk in _chunker().chunk(document)]
+    return [chunk.text for chunk in _chunker().chunk(_markdown_document(text))]

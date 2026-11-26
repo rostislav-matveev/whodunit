@@ -16,7 +16,7 @@ RAW = ("ADVERTISEMENTS soap and shoes\n" + "PARIS, Aug. 22. The fa-\nmous painti
 def make_hit(**kw):
     hit = { "archive": "loc", "page_key": "loc-sn1-1911-08-23-p1", "newspaper": "The Sun",
             "date": "1911-08-23", "page": 1, "url": "https://example.org/p1", "lang": "en",
-            "keyword": "painting museum" }
+            "keyword": "painting police" }
     return hit | kw
 
 
@@ -77,11 +77,16 @@ def test_accept_merges_copies_earliest_canonical(tmp_path):
 # --- windows and alignment ---
 
 
-def test_hit_windows_merge_and_fallback():
+def test_hit_windows_merge_and_proximity():
     raw = " " * 100 + "Louvre" + " " * 10 + "louvre" + " " * 100
     assert hit_windows(raw, "Louvre", chars=20) == [(80, 136)]
     assert hit_windows(raw + "Louvre", "Louvre", chars=20) == [(80, 136), (202, 228)]
-    assert hit_windows("nothing here", "Louvre", chars=20) == [(0, 12)]
+    assert hit_windows("nothing here", "Louvre", chars=20) == []
+    ### the words of a keyword close together; accents and case ignored
+    issue = "Le vol du Louvre. " + "x " * 400 + "Grands magasins du LOUVRE. " + "x " * 400 + "Vol chez Piéret."
+    assert hit_windows(issue, "Louvre vol", chars=5) == [(5, 15)]     # around "Louvre" only
+    assert hit_windows(issue, '"vol du Louvre"', chars=5) == [(0, 8)]
+    assert len(hit_windows(issue, "Pieret", chars=5)) == 1
 
 
 def test_align_finds_cleaned_article_in_ocr():
@@ -124,3 +129,21 @@ def test_clean_only_for_articles_already_cut_out():
     assert len(candidates) == 1 and candidates[0]["window"] == (0, len(raw))
     assert candidates[0]["score"] >= 85
     assert extract_articles(FakeModel(title="", text=""), hit, raw) == []   # off topic
+
+
+def test_pipeline_accepts_good_articles_and_keeps_others(tmp_path, monkeypatch):
+    from hi.corpus import pipeline
+    (tmp_path / "sources").mkdir()
+    monkeypatch.setattr(pipeline, "SOURCES", tmp_path / "sources")
+    monkeypatch.setattr(pipeline, "PENDING_FILE", tmp_path / "pending.json")
+    monkeypatch.setattr(pipeline, "PROCESSED_FILE", tmp_path / "processed.txt")
+    monkeypatch.setattr(pipeline, "page_text", lambda hit: RAW)
+    hit = make_hit()
+    model = FakeModel(articles=[{"title": "Painting Gone", "text": STORY},
+                                {"title": "", "text": "The thief was a tall man with a red beard."}])
+    assert not pipeline.is_done(hit)
+    pipeline.extract_page(model, hit)
+    assert len(list((tmp_path / "sources" / "real").glob("*.md"))) == 1
+    [(key, item)] = pipeline.load_pending().items()
+    assert key.startswith(hit["page_key"]) and item["hit"] == hit and "raw" not in item
+    assert pipeline.is_done(hit)

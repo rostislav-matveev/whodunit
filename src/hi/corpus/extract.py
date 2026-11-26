@@ -13,9 +13,8 @@ __all__ = []
 
 ################################################################################
 ### Windows around keyword hits
-import re
-
 from ..static import CHARS_PER_TOKEN, CLEANING_WINDOW_TOKENS
+from .american_stories import keyword_positions, keyword_terms
 
 _WINDOW_CHARS = CLEANING_WINDOW_TOKENS * CHARS_PER_TOKEN
 
@@ -32,15 +31,11 @@ def _merge(intervals):
 
 
 def hit_windows(raw, keyword, chars=_WINDOW_CHARS):
-    """Windows of the raw page, `chars` on each side of every word of
-    the keyword, merged where they overlap."""
-    hits = [ m.start()
-             for word in re.findall(r"\w+", keyword)
-             for m in re.finditer(rf"\b{re.escape(word)}\b", raw, re.IGNORECASE) ]
-    if not hits:
-        ### The archive's search index can differ from its OCR text
-        ### (e.g. a hyphenated word); then send the whole page.
-        return [(0, len(raw))]
+    """Windows of the raw issue, `chars` on each side of every place
+    where the keyword occurs (its words close together), merged where
+    they overlap. None if the OCR has it only hyphenated across lines:
+    a whole issue is far too long to send instead."""
+    hits = keyword_positions(raw, keyword_terms([keyword])[keyword])
     return _merge((max(0, h - chars), min(len(raw), h + chars)) for h in hits)
 
 

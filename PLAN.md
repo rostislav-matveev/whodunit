@@ -91,7 +91,8 @@ from evidence, we plant a chain of reconstructed documents (below).
   the relevant article(s) with headlines, correcting OCR errors only,
   never adding or rephrasing. Each extracted paragraph must fuzzy-match
   the raw OCR (`rapidfuzz`, threshold about 85); below it, the article is
-  flagged for manual review. Estimated cost: $2–10 for 450–1000 pages.
+  flagged for manual review. The first run cost $1.92 for 920 pages
+  and gave 691 articles, 1,177 chunks.
   American Stories articles are already cut out, so for them the pass
   only cleans and drops off-topic articles; their raw OCR is the
   headline (kept apart by the dataset) followed by the article.
@@ -546,11 +547,23 @@ chunker and thresholds in `hi.static`, keywords and dates in
 `case.yaml`. One page, three steps:
 
 1. **Fetch**: search the American Stories and PleIAs matches with the
-   keyword groups; show the hits to tick which to keep.
-2. **Extract and clean**: run the LLM pass; show the raw window beside
-   the cleaned article with its match score; accept, edit or reject.
-   Accepted articles are written to `cases/mona_lisa/sources/real/`.
+   keyword groups, plus the pages in `search.include` (the chain's
+   anchor); show the hits to tick which to keep. Left out: French issues
+   dated only from their text, and pages naming the thief (misdated
+   reports of the arrest).
+2. **Extract and clean**: run the LLM pass on windows around the places
+   where a keyword occurs, its words within `KEYWORD_NEAR_CHARS` of each
+   other (also required by the French matching, so "Louvre vol" means
+   one story, not a store ad and a burglary). Articles that match the
+   OCR at `FUZZY_ACCEPT_THRESHOLD` or better are accepted into
+   `cases/mona_lisa/sources/real/`, in every group; the others wait in
+   `data/pending.json` for review: the raw window beside the cleaned
+   article with its match score; accept, edit or reject.
 3. **Build index**: one button, writes `data/index/`.
+
+Steps 1 and 2 also run without the app, `uv run python -m
+hi.corpus.pipeline`; pages already processed are listed in
+`data/processed_pages.txt` and skipped.
 
 New dependencies: `docling`, `sentence-transformers`, `bm25s`,
 `PyStemmer`, `rapidfuzz`, `streamlit`.
@@ -656,7 +669,7 @@ static/rendered/            HTML documents served to browser tabs (generated, ig
 src/hi/
     __init__.py, prompts.py, models.py
     llm.py                  ChatOpenAI factory for OpenRouter, cost tracking
-    corpus/app.py           corpus side tool (Streamlit)
+    corpus/app.py           corpus side tool (Streamlit); corpus/pipeline.py its steps
     corpus/                 fetching, extraction and cleaning, deduplication, IDs
     retrieval/              normaliser, chunking, embeddings, BM25, store, fusion, locks
     tools/                  search_case_file, casebook tools, later archive_search etc.

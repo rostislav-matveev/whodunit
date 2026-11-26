@@ -4,62 +4,34 @@
 2. Extract and clean: cut articles out of the pages with an LLM; review them.
 3. Build index: chunk, embed and save the index.
 
-Parameters are in hi.static and the case's case.yaml.
+Parameters are in hi.static and the case's case.yaml. The same steps
+run without the app as uv run python -m hi.corpus.pipeline.
 """
 
 import pandas as pd
 import streamlit as st
-import yaml
 
 from hi.corpus.articles import accept_article
-from hi.corpus.extract import align, extract_articles
-from hi.corpus.fetch import page_text, search_keyword
-from hi.static import (CASE_DIR, CLEANING_MODEL, CLEANING_TEMPERATURE,
-                       FUZZY_ACCEPT_THRESHOLD, INDEX_DIR)
-
-SOURCES = CASE_DIR / "sources"
-SEARCH = yaml.safe_load((CASE_DIR / "case.yaml").read_text(encoding="utf-8"))["search"]
+from hi.corpus.extract import align
+from hi.corpus.fetch import page_text
+from hi.corpus.pipeline import SOURCES, all_hits, extract_page, is_done, load_pending, save_pending
+from hi.static import CLEANING_MODEL, CLEANING_TEMPERATURE, INDEX_DIR
 
 ################################################################################
 ### 1. Fetch
 
 
-def _keywords():
-    """(group, lang, keyword) of every search keyword."""
-    return [ (group, lang, keyword)
-             for group, by_lang in SEARCH["keywords"].items()
-             for lang, keywords in by_lang.items()
-             for keyword in keywords ]
-
-
-def _search_archives():
-    """Hits of all keywords, each page once: the first keyword that
-    found it wins. A failing keyword is reported and skipped."""
-    hits = {}
-    keywords = _keywords()
-    progress = st.progress(0.0)
-    for n, (group, lang, keyword) in enumerate(keywords, 1):
-        try:
-            for hit in search_keyword(group, lang, keyword, SEARCH["start"], SEARCH["end"]):
-                hits.setdefault(hit["page_key"], hit)
-        except Exception as e:   # the fetch code is untested: report, go on
-            st.warning(f"{keyword!r}: {e!r}")
-        progress.progress(n / len(keywords), text=keyword)
-    return list(hits.values())
-
-
 def fetch_step():
     st.header("1. Fetch")
     if st.button("Search archives"):
-        st.session_state.hits = _search_archives()
+        with st.spinner("Searching"):
+            st.session_state.hits = all_hits()
     hits = st.session_state.get("hits", [])
     if not hits:
         return
     ### American Stories hits carry their article text, too long to show
     table = pd.DataFrame(hits).drop(columns=["text", "keywords"], errors="ignore")
-    ### pages whose raw OCR is on file were already processed
-    table.insert(0, "keep", [not (SOURCES / "raw" / f"{h['page_key']}.txt").exists()
-                             for h in hits])
+    table.insert(0, "keep", [not is_done(h) for h in hits])
     edited = st.data_editor(table, disabled=list(table.columns[1:]), hide_index=True)
     st.session_state.kept = [h for h, keep in zip(hits, edited["keep"]) if keep]
 
@@ -68,33 +40,14 @@ def fetch_step():
 ### 2. Extract and clean
 
 
-def _auto_accept(hit, candidate):
-    """Articles outside the manual-review groups that match the OCR well
-    are accepted without review."""
-    return ( hit["group"] not in SEARCH["manual_review"] and
-             candidate["score"] >= FUZZY_ACCEPT_THRESHOLD )
-
-
-def _extract_page(model, hit, pending):
-    """Extract the articles of one page: accept or queue for review."""
-    raw = page_text(hit)
-    for candidate in extract_articles(model, hit, raw):
-        if _auto_accept(hit, candidate):
-            accept_article(SOURCES, hit, raw, candidate["title"],
-                           candidate["text"], candidate["span"])
-        else:
-            pending[f"{hit['page_key']}:{candidate['span'][0]}"] = candidate | {"hit": hit, "raw": raw}
-
-
 def _extract(hits):
     from hi.llm import CostTracker, chat_model   # needs the API key, so only when used
     tracker = st.session_state.setdefault("cost", CostTracker())
     model = chat_model(CLEANING_MODEL, temperature=CLEANING_TEMPERATURE, callbacks=[tracker])
-    pending = st.session_state.setdefault("pending", {})
     progress = st.progress(0.0)
     for n, hit in enumerate(hits, 1):
         try:
-            _extract_page(model, hit, pending)
+            extract_page(model, hit)
         except Exception as e:   # network, archive or LLM: report, go on
             st.warning(f"{hit['page_key']}: {e!r}")
         progress.progress(n / len(hits), text=hit["page_key"])
@@ -102,7 +55,8 @@ def _extract(hits):
 
 def _review(key, item):
     """Raw window beside the cleaned article, with Accept and Reject."""
-    hit, raw = item["hit"], item["raw"]
+    hit = item["hit"]
+    raw = page_text(hit)
     start, end = item["window"]
     with st.container(border=True):
         st.caption(f"{hit['newspaper']}, {hit['date']}, p. {hit['page']} · "
@@ -118,7 +72,9 @@ def _review(key, item):
             accept_article(SOURCES, hit, raw, title, text, span)
         elif not reject.button("Reject", key=f"reject-{key}"):
             return
-    del st.session_state.pending[key]
+    pending = load_pending()
+    del pending[key]
+    save_pending(pending)
     st.rerun()
 
 
@@ -129,7 +85,7 @@ def extract_step():
         _extract(kept)
     if "cost" in st.session_state:
         st.caption(f"Extraction so far: {st.session_state.cost.total}")
-    for key, item in list(st.session_state.get("pending", {}).items()):
+    for key, item in load_pending().items():
         _review(key, item)
 
 

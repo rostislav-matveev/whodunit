@@ -24,15 +24,19 @@ def test_matches_and_issue_text(tmp_path, monkeypatch):
     monkeypatch.setattr(pleias, "_ISSUES", tmp_path)
     pq.write_table(_issues([
         ("bpt1", "Le Matin : derniers télégrammes", "1911-08-23", "Le vol de la Joconde au Louvre."),
+        ("bpt5", "Le Temps", "1911-08-23", "La Joconde au Louvre. " + "x " * 400 + "Un vol."),  # far apart
         ("bpt2", "Le Temps", "1911-08-24", "Rien."),
         ("bpt3", "Revue", "1913-12", "La Joconde."),             # month only: may be past the cut-off
         ("bpt4", "Le Temps", "1913-12-20", "La Joconde."),       # past the cut-off
     ]), tmp_path / "gallica_presse_1.parquet")
     hits = list(pleias.file_matches(tmp_path / "gallica_presse_1.parquet", TERMS, "1911-08-21", "1913-12-10"))
-    assert len(hits) == 1
+    assert len(hits) == 2
     hit = hits[0]
     assert hit["page_key"] == "pleias-bpt1" and hit["newspaper"] == "Le Matin" and hit["page"] is None
     assert hit["keywords"] == ["Joconde", "Louvre vol"] and hit["url"].endswith("/ark:/12148/bpt1")
+    assert [h["keywords"] for h in pleias.file_matches(tmp_path / "gallica_presse_1.parquet", TERMS,
+                                                       "1911-08-23", "1911-08-23")] \
+        == [["Joconde", "Louvre vol"], ["Joconde"]]
     assert fetch.page_text(hit) == "Le vol de la Joconde au Louvre."
 
 
@@ -40,8 +44,12 @@ def test_french_search_reads_the_matches(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch, "PLEIAS_DIR", tmp_path)
     with pytest.raises(FileNotFoundError):
         fetch.search_keyword("theft", "fr", "Joconde", "1911-08-21", "1913-12-10")
-    (tmp_path / "matches.jsonl").write_text('{"date": "1911-08-23", "keywords": ["Joconde"]}\n')
-    assert fetch.search_keyword("theft", "fr", "Joconde", "1911-08-21", "1913-12-10")[0]["group"] == "theft"
+    monkeypatch.setattr(fetch, "_names_thief", lambda hit: False)
+    (tmp_path / "matches.jsonl").write_text(
+        '{"archive": "pleias", "date": "1911-08-23", "keywords": ["Joconde"]}\n'
+        '{"archive": "pleias", "date": "1911-08-24", "keywords": ["Joconde"], "dated_from_text": true}\n')
+    hits = fetch.search_keyword("theft", "fr", "Joconde", "1911-08-21", "1913-12-10")
+    assert [h["date"] for h in hits] == ["1911-08-23"] and hits[0]["group"] == "theft"   # not text-dated
 
 
 def test_files_without_metadata_are_dated_from_the_text(tmp_path):

@@ -18,9 +18,11 @@ PLEIAS_DIR = PROJECT_DIR / "data" / "pleias"   # French issues of the case years
 GATED_TERMS_FILE = CASE_DIR / "gated_terms.yaml"
 RENDERED_DIR = PROJECT_DIR / "static" / "rendered"     # documents opened in browser tabs
 INVESTIGATIONS_DB = PROJECT_DIR / "data" / "investigations.sqlite"   # checkpoints, saved names
+PENDING_FILE = PROJECT_DIR / "data" / "pending.json"   # extracted articles waiting for review
+PROCESSED_FILE = PROJECT_DIR / "data" / "processed_pages.txt"   # page keys already extracted
 
 __all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "PLEIAS_DIR", "GATED_TERMS_FILE",
-            "RENDERED_DIR", "INVESTIGATIONS_DB"]
+            "RENDERED_DIR", "INVESTIGATIONS_DB", "PENDING_FILE", "PROCESSED_FILE"]
 
 ################################################################################
 ### Models by purpose, short names as keys of models.Models
@@ -43,6 +45,7 @@ __all__ += ["OPERATIVE_MODEL", "JUDGE_MODEL", "TRANSLATION_MODEL",
 ################################################################################
 ### Corpus side tool
 HITS_PER_KEYWORD = 40           ### pages per search keyword
+KEYWORD_NEAR_CHARS = 300        ### the words of a keyword within this distance in an issue
 CLEANING_WINDOW_TOKENS = 2500   ### each side of a keyword hit
 CHARS_PER_TOKEN = 4             ### rough, to turn the token window into characters
 FUZZY_ACCEPT_THRESHOLD = 85     ### rapidfuzz score, below it: manual review
@@ -53,7 +56,7 @@ DOC_ID_HEX_LENGTH = 16          ### first hex digits of the SHA-256
 AMERICAN_STORIES_REPO = "dell-research-harvard/AmericanStories"  ### Hugging Face dataset
 PLEIAS_REPO = "PleIAs/French-PD-Newspapers"                       ### Hugging Face dataset
 
-__all__ += ["HITS_PER_KEYWORD", "CLEANING_WINDOW_TOKENS", "CHARS_PER_TOKEN",
+__all__ += ["HITS_PER_KEYWORD", "KEYWORD_NEAR_CHARS", "CLEANING_WINDOW_TOKENS", "CHARS_PER_TOKEN",
             "FUZZY_ACCEPT_THRESHOLD", "DEDUP_THRESHOLD", "DEDUP_OPENING_WORDS",
             "DOC_ID_HEX_LENGTH", "AMERICAN_STORIES_REPO", "PLEIAS_REPO"]
 
