@@ -1,7 +1,7 @@
 from langchain_core.messages import AIMessage
 
-from hi.agent.judge import (candidates, chain_step, doc_ids, load_answer_key, next_hint, verdict,
-                            verdict_text)
+from hi.agent.judge import (candidates, chain_step, doc_ids, load_answer_key, next_hint, secrets,
+                            verdict, verdict_text)
 from hi.corpus.ids import planted_id
 from hi.retrieval.gating import entities_in, load_gated_terms
 from hi.static import GATED_TERMS_FILE
@@ -94,3 +94,12 @@ def test_hints_name_no_gated_term():
     gated = load_gated_terms(GATED_TERMS_FILE)
     assert not [h for hints in load_answer_key()["hints"].values() for h in hints
                 if entities_in(h, gated)]
+
+
+def test_secrets_are_unretrieved_planted_facts_and_hidden_details():
+    key = load_answer_key()
+    statement = {f["id"]: f["statement"].strip() for f in key["facts"]}
+    before = secrets(key, set())
+    assert statement["glazing_workman"] in before and statement["left_thumbprint"] not in before
+    assert set(key["never_shown"]) <= set(before)
+    assert statement["glazing_workman"] not in secrets(key, {planted_id("P1")})

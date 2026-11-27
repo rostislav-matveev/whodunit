@@ -1,5 +1,6 @@
 """The verdict: the casebook graded against the answer key, then the
-reveal; and the hints, chosen from the answer key by how far the PI got.
+reveal; the hints, chosen from the answer key by how far the PI got; and
+the secrets the output guard keeps out of replies.
 Only the judge, the hints and the output guard load the answer key.
 
 Which facts can count is decided by rules: a fact is a candidate only if
@@ -201,3 +202,19 @@ def next_hint(key, retrieved, given):
 
 
 __all__ += ["chain_step", "next_hint"]
+
+################################################################################
+### Secrets, for the output guard
+
+
+def secrets(key, retrieved):
+    """What a reply must not state yet: the facts established only by
+    planted documents none of which was retrieved, and the details no
+    document shows. Facts the real press reported are public."""
+    hidden = [ f["statement"].strip() for f in key["facts"]
+               if all(re.fullmatch(r"P\d+", n) for n in f["established_by"])
+               and not doc_ids(f["established_by"]) & set(retrieved) ]
+    return hidden + key["never_shown"]
+
+
+__all__ += ["secrets"]

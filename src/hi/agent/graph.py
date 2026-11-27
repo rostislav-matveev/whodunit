@@ -39,8 +39,8 @@ from langgraph.types import Command
 
 from ..retrieval.gating import undiscovered_in
 from ..static import MAX_GUARD_ATTEMPTS
-from .guards import input_refusal, reply_problems
-from .judge import load_answer_key, next_hint, verdict, verdict_text
+from .guards import LEAK_FEEDBACK, input_refusal, reply_problems, states_secret
+from .judge import load_answer_key, next_hint, secrets, verdict, verdict_text
 from .operative import this_turn
 
 FALLBACK = ("The operative had a bit too much to drink last night and is mumbling "
@@ -89,20 +89,39 @@ def _blank_leaks(turn, runtime, state):
              and undiscovered_in(m.text, gated, discovered) ]
 
 
+def _model_check(state, runtime, reply):
+    """(problems, costs) of the model check for secrets: none after the
+    verdict, without a guard model, or if the check itself fails (the
+    deterministic checks have passed by then)."""
+    if state.get("verdict") or runtime.context.guard is None:
+        return [], {}
+    try:
+        leaks, costs = states_secret(runtime.context.guard, reply.text,
+                                     secrets(load_answer_key(), state.get("retrieved_doc_ids", set())))
+    except Exception as e:
+        _msg.warning(f"guard model failed, reply passed: {e!r}")
+        return [], {}
+    return ([LEAK_FEEDBACK] if leaks else []), costs
+
+
 def output_guard(state, runtime) -> Command[Literal["operative", "safe_fallback", "__end__"]]:
-    """Check the reply. A failed reply is removed, so it never stays in
-    the history, and the operative rewrites it with the reason in its
-    prompt; after MAX_GUARD_ATTEMPTS failures, the fallback replies."""
+    """Check the reply, by rules, then with the guard model. A failed reply
+    is removed, so it never stays in the history, and the operative
+    rewrites it with the reason in its prompt; after MAX_GUARD_ATTEMPTS
+    failures, the fallback replies."""
     turn = this_turn(state["messages"])
     reply = turn[-1]
     problems = reply_problems(reply.text, runtime.context.gated_terms,
                               state.get("discovered", set()), state.get("retrieved_doc_ids", set()))
+    costs = {}
     if not problems:
-        return Command(goto=END)
+        problems, costs = _model_check(state, runtime, reply)
+    if not problems:
+        return Command(update={"costs": costs}, goto=END)
     attempts = state.get("guard_attempts", 0) + 1
     _msg.info(f"reply rejected ({attempts}): {problems}")
     update = { "messages": [RemoveMessage(id=reply.id), *_blank_leaks(turn, runtime, state)],
-               "guard_attempts": attempts, "guard_feedback": " ".join(problems) }
+               "guard_attempts": attempts, "guard_feedback": " ".join(problems), "costs": costs }
     return Command(update=update, goto="operative" if attempts < MAX_GUARD_ATTEMPTS else "safe_fallback")
 
 

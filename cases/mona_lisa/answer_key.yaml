@@ -27,6 +27,13 @@ solution:
     service had his card from 1909, but its cards carry only right-hand
     prints and are sorted by measurements, so the print was never compared.
 
+# What the output guard keeps out of the operative's replies until the
+# verdict, besides the facts of the planted documents not yet retrieved:
+# details that no document in the case file shows.
+never_shown:
+  - The painting was hidden in the thief's own room in Paris.
+  - The thief believed that Napoleon had taken the painting from Italy.
+
 # Points for accusing the thief: a suspect named like him with status
 # accused. The facts below are worth 10 together.
 culprit_weight: 5

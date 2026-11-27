@@ -71,3 +71,4 @@ class Context:
     in_world_date: str
     rewriter: Any = None  # chat model for query translation; None: no other wordings
     judge: Any = None     # chat model grading the casebook for the verdict
+    guard: Any = None     # chat model checking replies for secrets; None: no model check

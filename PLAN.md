@@ -335,6 +335,17 @@ START → input_guard ──blocked──→ refuse → END
     wrote between tool calls in this turn;
   - every `[doc:…]` citation is in `retrieved_doc_ids`.
 
+  Then a model check (`JUDGE_MODEL`, reasoning off, about $0.0001 a
+  reply) for secrets the reply states as fact or confident guess: the
+  facts that rest only on planted documents none of which was retrieved,
+  and the details no document shows (`never_shown` in the answer key: the
+  hiding place, the Napoleon motive). Facts the 1911 press reported are
+  public. A vague possibility passes ("someone who once worked in the
+  museum"), the leap does not ("one of the workmen who put the paintings
+  under glass"). The guard model's reason goes to the log only: the
+  operative gets a fixed sentence, since the reason would tell it the
+  secret. No check after the verdict, or if the check call fails.
+
   On failure: remove the rejected reply with `RemoveMessage` (it never
   stays in history or the checkpoint), write the reason to
   `guard_feedback` (added to the system prompt by `@dynamic_prompt`) and

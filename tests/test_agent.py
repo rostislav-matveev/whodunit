@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from hi.agent.graph import checkpointer
 
 from hi.agent.graph import FALLBACK, build_graph
-from hi.agent.guards import input_refusal, reply_problems
+from hi.agent.guards import LEAK_FEEDBACK, input_refusal, reply_problems
 from hi.agent.operative import GATED_REFUSAL, system_prompt
 from hi.agent.state import Context, merge_by_id
 from hi.corpus.articles import write_document
@@ -168,6 +168,51 @@ def test_hint_goes_to_the_hints(context):
                              context=context)
     assert state["messages"][-1].text.startswith("A thought, chief.")
     assert len(state["hints_given"]) == 2 and state["hints_given"][0] != state["hints_given"][1]
+
+
+class Guard:
+    """Stands for the guard model: answers the scripted verdicts in turn."""
+    def __init__(self, *leaks):
+        self.leaks, self.calls = list(leaks), 0
+
+    def with_structured_output(self, schema, include_raw=False):
+        self.schema = schema
+        return self
+
+    def invoke(self, messages):
+        self.calls += 1
+        return { "parsed": self.schema(states_secret=self.leaks.pop(0),
+                                       reason="It says Vincent Perugia hid it."),
+                 "raw": AIMessage("", id=f"guard{self.calls}") }
+
+
+def test_guard_model_rejects_a_spoiler_without_passing_its_reason(context):
+    guard = Guard(True, False)
+    script = [AIMessage("He surely hid it at home."), AIMessage("The papers say nothing yet.")]
+    state = run(dataclasses.replace(context, guard=guard), script, "Where is the painting?")
+    texts = [m.text for m in state["messages"]]
+    assert "He surely hid it at home." not in texts and texts[-1] == "The papers say nothing yet."
+    assert guard.calls == 2 and {"guard1", "guard2"} <= state["costs"].keys()
+
+
+def test_guard_feedback_is_fixed(context):
+    guard = Guard(True, True)
+    script = [AIMessage("A spoiler."), AIMessage("Another spoiler.")]
+    state = run(dataclasses.replace(context, guard=guard), script, "Who did it?")
+    assert state["messages"][-1].text == FALLBACK
+    prompt = system_prompt({**state, "guard_feedback": LEAK_FEEDBACK}, context)
+    assert "Perugia" not in prompt and LEAK_FEEDBACK in prompt
+
+
+def test_no_guard_call_after_the_verdict(context):
+    guard = Guard()
+    graph = build_graph(ScriptedModel(messages=iter([AIMessage("He hid it at home.")])),
+                        checkpointer=checkpointer())
+    config = {"configurable": {"thread_id": "t"}}
+    ctx = dataclasses.replace(context, guard=guard)
+    graph.invoke({"messages": [HumanMessage("Verdict")], "request": "verdict"}, config, context=ctx)
+    state = graph.invoke({"messages": [HumanMessage("So?")]}, config, context=ctx)
+    assert guard.calls == 0 and state["messages"][-1].text == "He hid it at home."
 
 
 def test_failed_rewording_searches_the_query_alone(context):

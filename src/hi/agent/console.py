@@ -27,7 +27,8 @@ def load_context():
                    in_world_date=case["in_world_date"],
                    ### a rewording needs no reasoning: it would cost ten times more
                    rewriter=chat_model(TRANSLATION_MODEL, temperature=0, reasoning_effort="none"),
-                   judge=chat_model(JUDGE_MODEL, temperature=0))
+                   judge=chat_model(JUDGE_MODEL, temperature=0),
+                   guard=chat_model(JUDGE_MODEL, temperature=0, reasoning_effort="none"))
 
 
 def tool_calls(namespace, update):
