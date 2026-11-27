@@ -706,6 +706,9 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
 
 ```
 PLAN.md, CLAUDE.md, 125.md (brief), README.md, models.json, .env (ignored)
+docs/graph.png              picture of the LangGraph graph, for the README
+static/backgrounds/         desk and newspaper-paper backgrounds
+static/fonts/               Bodoni Moda, Old Standard TT and their OFL licences
 cases/mona_lisa/
     case.yaml               briefing, in-world date, cut-off, search keywords
     answer_key.yaml         the solution; loaded only by output_guard and judge
@@ -828,6 +831,43 @@ reasoning level (from `models.py`), running cost (from `Pricing`), the
    material (period background, public-domain Louvre plan if found).
 4. **Behind the scenes** (mainly for the reviewer): graph picture, log of
    tool calls and guard decisions, tokens and cost per turn.
+
+   The graph picture comes from `build_graph(...).get_graph(xray=True)`
+   (nodes and edges, the operative's own nodes prefixed `operative:`),
+   turned into DOT text by our own code: the operative's nodes in a
+   cluster, conditional edges dashed. The page draws it with
+   `st.graphviz_chart`, in the browser, with no new dependency and no
+   network call (not `draw_mermaid_png`, which sends the graph to
+   mermaid.ink). The same DOT is rendered once to **`docs/graph.png`**
+   for the README with Graphviz's `dot -Tpng` (needs Graphviz installed
+   only to regenerate it); the PNG is committed.
+
+### Look
+
+- Main page background: `static/backgrounds/Investigator_Desk.png`.
+- Newspaper articles (in the app and in the documents opened in browser
+  tabs) on `static/backgrounds/newspaper_texture.png`, set in period
+  type: **Bodoni Moda** for headlines (a Didone, as in the press of the
+  1900s–1910s), **Old Standard TT** for the text (after the "modern"
+  faces of the late 19th and early 20th century). Both are free (SIL
+  Open Font License) and cover French accents. Self-hosted, so pages
+  make no request to Google: `static/fonts/` holds
+  `BodoniModa-Variable.ttf` (all weights and optical sizes, 162 KB) and
+  `OldStandard-Regular/Italic/Bold.ttf` (790 KB), from github.com/google/fonts
+  (`ofl/bodonimoda`, `ofl/oldstandardtt`), with their licences
+  (`OFL-*.txt`), loaded with `@font-face`.
+- Reconstructed documents keep their badge and may get their own look
+  (typewriter type on plain paper for police memos).
+
+### Export
+
+A Markdown report, downloaded with `st.download_button`: the briefing,
+the conversation, the casebook (conjectures and suspects with status,
+history and evidence quotes), the timeline, dismissed documents, the
+verdict and reveal if the PI asked for it, and the cost. Citations are
+resolved to source and date ("Le Petit Journal, 1911-08-26") with the
+document ID, reconstructed documents marked. It holds only what the
+state holds, so no answer-key text can be in it before the verdict.
 
 Streamlit notes: every widget click reruns the script, so the graph runs
 only when the PI submits a message; the embedding model, index and
