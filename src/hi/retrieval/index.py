@@ -107,14 +107,27 @@ def _chunk_records(article, chunk):
              for text in chunk(article["text"]) ]
 
 
-def build_index(documents, embedder, chunk=chunk_text):
-    """Index of the documents; `chunk` splits a text into chunk texts."""
+def _stored_vectors(index):
+    """{embedded text: vector} of a previous index, for reuse."""
+    if index is None:
+        return {}
+    return { indexed_text(index.articles[c["doc_id"]], c["text"]): vector
+             for c, vector in zip(index.chunks, index.embeddings) }
+
+
+def build_index(documents, embedder, chunk=chunk_text, previous=None):
+    """Index of the documents; `chunk` splits a text into chunk texts.
+    A chunk whose embedded text is the same as in the `previous` index
+    keeps its vector, so only new and edited chunks are embedded."""
     articles = {d["id"]: d for d in documents}
     chunks = [c for d in documents for c in _chunk_records(d, chunk)]
-    _msg.info(f"Embedding {len(chunks)} chunks of {len(articles)} documents")
-    embeddings = embed_documents(embedder, [indexed_text(articles[c["doc_id"]], c["text"])
-                                            for c in chunks])
-    return Index(articles, chunks, embeddings)
+    texts = [indexed_text(articles[c["doc_id"]], c["text"]) for c in chunks]
+    vectors = _stored_vectors(previous)
+    new = [t for t in dict.fromkeys(texts) if t not in vectors]
+    _msg.info(f"Embedding {len(new)} of {len(chunks)} chunks of {len(articles)} documents")
+    if new:
+        vectors |= dict(zip(new, embed_documents(embedder, new)))
+    return Index(articles, chunks, np.stack([vectors[t] for t in texts]))
 
 
 __all__ += ["build_index"]

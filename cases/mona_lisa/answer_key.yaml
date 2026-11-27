@@ -68,7 +68,7 @@ facts:
   - id: leonardo_letter
     statement: >
       On 25 November 1913 he offered the painting for its return to
-      Italy in a letter from Paris signed "Leonardo", answers to the
+      Italy in a letter from Paris signed "Vincenzo Leonardo", answers to the
       poste restante at place de la République.
     established_by: [P4]
     reveals: []

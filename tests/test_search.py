@@ -72,6 +72,28 @@ def test_planted_documents_get_hashes_and_badges(index):
     assert len(index.chunks) == 6 and index.embeddings.shape == (6, 64)
 
 
+class CountingEmbedder(FakeEmbedder):
+    """Remembers the texts it was asked to embed."""
+
+    def __init__(self):
+        self.texts = []
+
+    def encode(self, texts, **kwargs):
+        self.texts += texts
+        return super().encode(texts, **kwargs)
+
+
+def test_rebuild_embeds_only_new_and_edited_chunks(sources, index):
+    write_document(sources / "real" / "bbb.md", *real("bbb", "Weather", "Rain in Paris."))
+    write_document(sources / "real" / "ddd.md", *real("ddd", "News", "A new article."))
+    embedder = CountingEmbedder()
+    rebuilt = build_index(load_documents(sources), embedder, chunk=paragraphs, previous=index)
+    assert [t.split("\n\n")[1] for t in embedder.texts] == ["Rain in Paris.", "A new article."]
+    full = build_index(load_documents(sources), FakeEmbedder(), chunk=paragraphs)
+    assert rebuilt.chunks == full.chunks
+    assert np.allclose(rebuilt.embeddings, full.embeddings)
+
+
 def test_duplicate_ids_fail(sources):
     write_document(sources / "real" / "copy.md", *real("aaa", "Again", "Text."))
     with pytest.raises(AssertionError, match="duplicate"):

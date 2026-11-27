@@ -97,13 +97,17 @@ def build_step():
     st.header("3. Build index")
     if st.button("Build index"):
         from hi.retrieval.embeddings import load_embedder
-        from hi.retrieval.index import build_index, load_documents, save_index
+        from hi.retrieval.index import build_index, load_documents, load_index, save_index
         documents = load_documents(SOURCES)
         if not documents:
             st.warning("No documents yet: accept some articles first.")
             return
+        try:
+            previous = load_index(INDEX_DIR)
+        except (FileNotFoundError, ValueError):   # no index yet, or another embedding model
+            previous = None
         with st.spinner("Chunking and embedding"):
-            index = build_index(documents, load_embedder())
+            index = build_index(documents, load_embedder(), previous=previous)
             save_index(index, INDEX_DIR)
         st.success(f"{len(index.articles)} documents, {len(index.chunks)} chunks "
                    f"saved to {INDEX_DIR}")

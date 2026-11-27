@@ -195,14 +195,17 @@ the previous one.
 | Anchor (real) | 1911 press: the paintings had been put under glass (Journal des débats 3 Oct 1911); a left-thumb print on the glass matched none of 182 employees (Le Petit Journal 26 Aug 1911); the thief "no longer belongs" to the staff (La Lanterne 29 Aug 1911). No firm or workman is named before the cut-off | ordinary searches | someone who worked on the glazing is a suspect |
 | P1 | The contractor Gobier's list of workmen on the Louvre glazing, Oct 1910 – Jan 1911 | the glazing work (no lock: the anchor gives a topic, not a name) | the firm, and "Peruggia, Vincenzo, house painter, 5 rue de l'Hôpital-Saint-Louis", last at the Louvre 24 Jan 1911 |
 | P2 | Sûreté memo on routine interviews with former workmen, October 1911: room 63, a small room with a dark closet; two hours late to work on 21 Aug; ignored two summonses to give prints; "known to the identification service, file no. …" | the name or address from P1 | the file number (invented: the real one is unknown) |
-| P3 | Identification card from his conviction of 8 Feb 1909 (prohibited weapon) | the file number from P2 | the cards carry right-hand prints only, so the left thumb on the glass was never compared |
-| P4 (decisive) | His real letter of 25 Nov 1913 from Paris to the Rome auctioneer Corvisieri, offering the painting for its return to Italy, signed "Leonardo", answers to the poste restante at place de la République | the content (an offer to return a painting to Italy), behind its lock: no detail of P1–P3 occurs in the real letter | the solution |
+| P3 | Identification card from his conviction of 8 Feb 1909 (prohibited weapon), arrested place de la République | the file number from P2 | the cards carry right-hand prints only, so the left thumb on the glass was never compared; his first name and the place of his arrest lead to P4 |
+| P4 (decisive) | His real letter of 25 Nov 1913 from Paris to the Rome auctioneer Corvisieri, offering the painting for its return to Italy, signed "Vincenzo Leonardo" (a variant the Rome press reported), answers to the poste restante at place de la République | behind its lock: "Vincenzo" or place de la République from P3, or a French search for recent offers of the painting | the solution |
 
 #### Design rules for the chain
 
-- **Write later documents so they don't look relevant.** P2–P4 never
+- **Write later documents so they don't look relevant.** P2 and P3 never
   mention "Mona Lisa", "Joconde", "painting" or "Louvre"; only the key
-  connects them.
+  connects them. P4 names the painting, as the real letter did: it is
+  locked behind P3, so it cannot surface early. Its text was never
+  printed, so it follows the letter to Geri that the press quoted, which
+  the Rome papers called similar.
 - **Each key appears in more than one place**, so one bad search does not
   break the chain.
 - **False leads that end in alibis**, e.g. a planted second workman with a
@@ -226,9 +229,14 @@ name: P2                # internal name; the document ID is a hash of it
 synthetic: true
 chain_step: 2
 requires: [P1]          # retrievable only after P1 was retrieved this session
-date: 1911-12-..
-source_label: "Reconstructed document"
+date: '1911-11-04'
+lang: fr
+title: Rapport sur les anciens ouvriers de la maison Gobier
+source_label: Préfecture de police, service de la Sûreté   # shown as the source
 ```
+
+The "reconstructed document" badge is added by the code, so
+`source_label` names the document's supposed origin.
 
 At index build, `doc_id`, `synthetic`, `requires`, `lang` and `date` are
 copied onto every chunk, so locks are a vectorised mask applied before
