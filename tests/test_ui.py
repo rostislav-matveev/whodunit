@@ -56,3 +56,21 @@ def test_change_by_the_pi_holds_in_the_next_turn(context):
     last_search = [m.text for m in state["messages"] if m.type == "tool"][-1]
     assert f"[doc:{doc}]" not in last_search and state["messages"][-1].text == "Searched again."
     assert state["casebook"]["documents"][doc]["status"] == "dismissed"
+
+
+def test_report_resolves_citations_and_holds_the_casebook():
+    from hi.ui.export import report
+    articles = { "aaaa000000000001": { "id": "aaaa000000000001", "label": "The Sun", "date": "1911-08-23",
+                                       "synthetic": False },
+                 "bbbb000000000002": { "id": "bbbb000000000002", "label": "Rapport", "date": "1911-11-04",
+                                       "synthetic": True } }
+    evidence = {"doc_id": "bbbb000000000002", "quote": "deux heures", "stance": "for", "note": ""}
+    state = { "messages": [HumanMessage("Who?"), AIMessage("Stolen [doc:aaaa000000000001].")],
+              "casebook": { "conjectures": { "C1": { "id": "C1", "text": "A workman", "status": "open",
+                                                     "evidence": [evidence], "suspects": [],
+                                                     "history": [{"turn": 1, "change": "added",
+                                                                  "reason": ""}] } } } }
+    text = report(state, articles, "Paris, 1913.", "2026-11-27")
+    assert "**Operative:** Stolen [The Sun, 1911-08-23 · doc:aaaa000000000001]." in text
+    assert "### C1 (open)" in text and "Rapport, 1911-11-04, reconstructed" in text
+    assert "## Verdict" not in text

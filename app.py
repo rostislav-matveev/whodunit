@@ -2,7 +2,9 @@
 
 Pages (st.navigation): the investigation, a chat with the operative and
 the documents its searches found, with Dismiss and + Evidence; the
-casebook, with the evidence board, the timeline and dismissed documents. In the
+casebook, with the evidence board, the timeline and dismissed documents;
+the case file, the briefing and all documents found. Export gives the
+investigation as a Markdown report. In the
 sidebar: new, saved and continued investigations, the Hint and Verdict
 buttons, the model and the running cost. The graph's checkpointer, a
 SQLite database, holds the conversations and casebooks; session_state
@@ -12,7 +14,10 @@ only the current thread ID, also kept in the URL, and UI state.
 import json
 import re
 import uuid
+from datetime import date
 from functools import partial
+
+import yaml
 
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -22,10 +27,12 @@ from hi.agent.graph import build_graph, checkpointer
 from hi.agent.guards import CITATION
 from hi.llm import total_cost
 from hi.models import Models
-from hi.static import INVESTIGATIONS_DB, OPERATIVE_MODEL
+from hi.static import CASE_DIR, INVESTIGATIONS_DB, OPERATIVE_MODEL
 from hi.ui.documents import document_url
 from hi.tools.casebook import dismissed_ids
+from hi.ui.case_file import case_file_page
 from hi.ui.casebook import casebook_page, document_actions
+from hi.ui.export import report
 from hi.ui.investigations import resume, save, saved_names
 from hi.ui.look import APP_CSS
 
@@ -39,6 +46,11 @@ st.html(f"<style>{APP_CSS}</style>")
 @st.cache_resource(show_spinner="Loading the case file and the embedding model...")
 def _context():
     return load_context()
+
+
+@st.cache_resource
+def _briefing():
+    return yaml.safe_load((CASE_DIR / "case.yaml").read_text(encoding="utf-8"))["briefing"]
 
 
 @st.cache_resource
@@ -219,12 +231,17 @@ def main():
     with controls:
         investigation_controls(graph, state)
         request_buttons(state)
+        st.download_button("Export", report(state, context.index.articles, _briefing(), date.today()),
+                           file_name="whodunit.md", mime="text/markdown", use_container_width=True,
+                           disabled=not state.get("messages"))
     st.sidebar.caption(f"Cost so far: {total_cost(state.get('costs', {}))}")
     investigation = st.Page(partial(investigation_page, graph, state, config, context),
                             title="Investigation", url_path="investigation", default=True)
     casebook = st.Page(partial(casebook_page, graph, state, config, context),
                        title="Casebook", url_path="casebook")
-    page = st.navigation([investigation, casebook])
+    case_file = st.Page(partial(case_file_page, state, context, _briefing()),
+                        title="Case file", url_path="case-file")
+    page = st.navigation([investigation, casebook, case_file])
     ### a Hint or Verdict is answered in the chat
     if "request" in st.session_state and page.title != investigation.title:
         st.switch_page(investigation)
