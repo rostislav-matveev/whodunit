@@ -529,11 +529,17 @@ Unsaved threads stay in the database but are not listed.
 
 ## Advanced RAG
 
-- **Query translation**: multi-query rewriting (witness and press wording
-  varies), decomposition of conjectures into sub-questions, and
-  English↔French translation of queries **at search time** (original +
-  French version in one cheap call). The corpus is not translated at
-  build time, so no translation can leak names or context into the index.
+- **Query translation**: inside `search_case_file`, one cheap call
+  (`TRANSLATION_MODEL`, reasoning off: about $0.0001 and 0.6 s) rewords
+  the query in English, in French and in one or two wordings of the
+  period's press ("La Joconde", "Gioconda"). Each rewording is gated like
+  the query, since the model knows the real story and might add a name;
+  a gated one is dropped. All wordings are ranked and fused by RRF into
+  one top 3, and the tool result lists them ("Also searched: …"). If the
+  call fails, the query is searched alone. Decomposition of conjectures
+  into sub-questions is left to the operative's prompt (pursue mode).
+  The corpus is not translated at build time, so no translation can leak
+  names or context into the index.
 - **Hybrid search**: the chain depends on exact names and numbers, which
   keyword search (BM25) finds and embedding search misses.
 - **Embeddings**: `Qwen/Qwen3-Embedding-0.6B`, local, via
@@ -722,7 +728,8 @@ Thin end-to-end slice first, then deepen.
 
 9. Remaining tools: `add_event` / `show_timeline`, `check_quote`,
    `dismiss_document` / `restore_document` (`archive_search` dropped).
-10. Query translation (multi-query, decomposition, English↔French).
+10. Query translation (multi-query, English↔French, period wording) in
+    `search_case_file`; decomposition stays in the prompt.
 11. Router and modes, `verdict` judge, hints, LLM output guard,
     interrupts for lead approval.
 12. UI: evidence board, timeline, graph picture, export, paper styling,

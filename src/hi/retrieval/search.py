@@ -38,12 +38,16 @@ def rank_chunks(index, embedder, query, allowed):
     return _ranking(fused, allowed)
 
 
-def search(index, embedder, query, allowed, max_articles=MAX_ARTICLES_PER_SEARCH):
+def search(index, embedder, query, allowed, max_articles=MAX_ARTICLES_PER_SEARCH, variants=()):
     """Articles ranked by their best chunk, as [(doc_id, [chunk indices,
     best first])]; all of an article's chunks are listed, the caller
-    decides how many to show."""
+    decides how many to show. Other wordings of the query (`variants`)
+    are ranked too, and all rankings fused."""
+    rankings = [rank_chunks(index, embedder, q, allowed) for q in (query, *variants)]
+    order = ( rankings[0] if len(rankings) == 1
+              else _ranking(rrf(rankings, len(index.chunks)), allowed) )
     found = {}
-    for i in rank_chunks(index, embedder, query, allowed):
+    for i in order:
         doc_id = index.doc_ids[i]
         if doc_id in found or len(found) < max_articles:
             found.setdefault(doc_id, []).append(int(i))

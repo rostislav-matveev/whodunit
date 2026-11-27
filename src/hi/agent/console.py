@@ -8,7 +8,7 @@ import json
 import yaml
 from langchain_core.messages import AIMessage, HumanMessage
 
-from ..static import CASE_DIR, GATED_TERMS_FILE, INDEX_DIR, OPERATIVE_MODEL
+from ..static import CASE_DIR, GATED_TERMS_FILE, INDEX_DIR, OPERATIVE_MODEL, TRANSLATION_MODEL
 from .graph import build_graph, checkpointer
 from .state import Context
 
@@ -19,10 +19,13 @@ def load_context():
     from ..retrieval.embeddings import load_embedder   # slow imports
     from ..retrieval.gating import load_gated_terms
     from ..retrieval.index import load_index
+    from ..llm import chat_model
     case = yaml.safe_load((CASE_DIR / "case.yaml").read_text(encoding="utf-8"))
     return Context(index=load_index(INDEX_DIR), embedder=load_embedder(),
                    gated_terms=load_gated_terms(GATED_TERMS_FILE),
-                   in_world_date=case["in_world_date"])
+                   in_world_date=case["in_world_date"],
+                   ### a rewording needs no reasoning: it would cost ten times more
+                   rewriter=chat_model(TRANSLATION_MODEL, temperature=0, reasoning_effort="none"))
 
 
 def tool_calls(namespace, update):

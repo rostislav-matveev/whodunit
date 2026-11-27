@@ -119,6 +119,13 @@ def test_french_article_found_by_stem(index):
     assert results[0][0] == "ccc"
 
 
+def test_rewordings_are_fused_with_the_query(index):
+    alone = search(index, FakeEmbedder(), "fair winds", everything(index), max_articles=1)
+    fused = search(index, FakeEmbedder(), "fair winds", everything(index), max_articles=1,
+                   variants=["tableau volé au musée", "le tableau a été volé"])
+    assert alone[0][0] == "bbb" and fused[0][0] == "ccc"
+
+
 def test_locked_document_unlocks_after_requirement(index):
     query = "locataire vitrier malle"
     p2 = planted_id("P2")

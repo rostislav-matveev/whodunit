@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -115,6 +117,41 @@ def test_search_and_cited_reply(context):
     assert "aaaa000000000001" in state["retrieved_doc_ids"]
     assert state["messages"][-1].text == "Stolen, says [doc:aaaa000000000001]."
     assert total_cost(state["costs"]).calls == 2
+
+
+class Rewriter:
+    """Stands for the translation model: answers every query with the
+    given wordings, or fails."""
+    def __init__(self, english, french, period, fail=False):
+        self.wordings, self.fail = (english, french, period), fail
+
+    def with_structured_output(self, schema, include_raw=False):
+        self.schema = schema
+        return self
+
+    def invoke(self, messages):
+        if self.fail:
+            raise ValueError("bad structured output")
+        english, french, period = self.wordings
+        return { "parsed": self.schema(english=english, french=french, period=period),
+                 "raw": AIMessage("", id="rewrite1") }
+
+
+def test_search_adds_safe_rewordings_and_their_cost(context):
+    rewriter = Rewriter("painting stolen", "le tableau volé", ["Vincent Perugia took the painting"])
+    script = [calls(call("search_case_file", 1, query="painting stolen")), AIMessage("Found it.")]
+    state = run(dataclasses.replace(context, rewriter=rewriter), script, "Search.")
+    result = tool_results(state)[0]
+    ### the English wording repeats the query; the gated one is dropped
+    assert result.splitlines()[0] == "Also searched: le tableau volé"
+    assert "Perugia took" not in result and "rewrite1" in state["costs"]
+
+
+def test_failed_rewording_searches_the_query_alone(context):
+    rewriter = Rewriter("", "", [], fail=True)
+    script = [calls(call("search_case_file", 1, query="painting stolen")), AIMessage("Found it.")]
+    result = tool_results(run(dataclasses.replace(context, rewriter=rewriter), script, "Search."))[0]
+    assert result.startswith("[doc:aaaa000000000001]")
 
 
 def test_gated_query_refused_until_discovered(context):

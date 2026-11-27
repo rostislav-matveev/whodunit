@@ -66,3 +66,4 @@ class Context:
     embedder: Any         # see retrieval.embeddings
     gated_terms: dict     # {entity id: [variants]}
     in_world_date: str
+    rewriter: Any = None  # chat model for query translation; None: no other wordings
