@@ -27,6 +27,10 @@ solution:
     service had his card from 1909, but its cards carry only right-hand
     prints and are sorted by measurements, so the print was never compared.
 
+# Points for accusing the thief: a suspect named like him with status
+# accused. The facts below are worth 10 together.
+culprit_weight: 5
+
 # Journal des débats 3 Oct 1911, Le Petit Journal 26 Aug 1911, La Lanterne 29 Aug 1911
 anchor: [73d5570c61f7fdac, d5cc11afa4938573, b64f802bcb081808]
 
@@ -73,3 +77,25 @@ facts:
     established_by: [P4]
     reveals: []
     weight: 3
+
+# Hints, by the first link of the chain not yet retrieved; "done" once
+# all are. Each points at the kind of detail to look for, never at the
+# answer, and names no gated term (a test checks).
+hints:
+  anchor:
+    - Start with what the police found on the spot, the frame and the glass, and what was left on them.
+    - The papers of the first weeks reported what the Sûreté found on the glass. What did it tell them about who the thief was not?
+  P1:
+    - If the thief was no longer on the staff, think of the people who had reason to handle that glass in the months before.
+    - Someone was paid to put those paintings under glass. Who did the work, and with which men?
+  P2:
+    - A name on a list of workmen is only a start. Did the police ever talk to the men on it after the theft?
+    - Look for what the Sûreté wrote in the autumn of 1911 about the former workmen it questioned.
+  P3:
+    - A man known to the police has a record, and the report you have tells you how to find it.
+    - Look up the identification card the report refers to.
+  P4:
+    - You know his first name and where he was once arrested. Has anyone used either of them lately?
+    - Look for anything written in the last weeks of November 1913 that uses his first name or that square.
+  done:
+    - You have the whole chain. Put the pieces in the casebook, accuse your man and ask for the verdict.

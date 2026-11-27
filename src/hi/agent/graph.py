@@ -3,6 +3,10 @@
     START → input_guard ──refused──→ END
                  │
                  ▼
+               router ──verdict──→ judge → END
+                 │    ──hint──→ hint → END
+                 │
+                 ▼
              operative ←──fails, attempts < MAX_GUARD_ATTEMPTS──┐
                  │                                              │
                  ▼                                              │
@@ -11,7 +15,9 @@
                  ▼
                 END
 
-The router and the verdict judge come later.
+A Verdict or a Hint comes as an ordinary message with request="verdict"
+or "hint" in the input; the router resets the request, so the next
+message goes to the operative again.
 """
 
 ################################################################################
@@ -34,19 +40,44 @@ from langgraph.types import Command
 from ..retrieval.gating import undiscovered_in
 from ..static import MAX_GUARD_ATTEMPTS
 from .guards import input_refusal, reply_problems
+from .judge import load_answer_key, next_hint, verdict, verdict_text
 from .operative import this_turn
 
 FALLBACK = ("The operative had a bit too much to drink last night and is mumbling "
             "incoherently. Try putting the question another way.")
 
 
-def input_guard(state) -> Command[Literal["operative", "__end__"]]:
+def input_guard(state) -> Command[Literal["router", "__end__"]]:
     """Refuse obvious misuse in character; otherwise start the turn
     with fresh guard counters."""
     if refusal := input_refusal(state["messages"][-1].text):
         _msg.info("input refused")
-        return Command(update={"messages": [AIMessage(refusal)]}, goto=END)
-    return Command(update={"guard_attempts": 0, "guard_feedback": None}, goto="operative")
+        return Command(update={"messages": [AIMessage(refusal)], "request": None}, goto=END)
+    return Command(update={"guard_attempts": 0, "guard_feedback": None}, goto="router")
+
+
+def router(state) -> Command[Literal["operative", "judge", "hint"]]:
+    """The Verdict to the judge, a Hint to the hints, everything else to
+    the operative."""
+    goto = {"verdict": "judge", "hint": "hint"}.get(state.get("request"), "operative")
+    return Command(update={"request": None}, goto=goto)
+
+
+def hint(state):
+    """What kind of detail to look for next, in character."""
+    given = state.get("hints_given", [])
+    text = next_hint(load_answer_key(), state.get("retrieved_doc_ids", set()), given)
+    return {"messages": [AIMessage(f"A thought, chief. {text}")], "hints_given": [*given, text]}
+
+
+def judge(state, runtime):
+    """Grade the casebook, reveal the solution. From now on every gated
+    entity counts as discovered: the reveal names them all."""
+    key, gated = load_answer_key(), runtime.context.gated_terms
+    result, costs = verdict(runtime.context.judge, state.get("casebook", {}), key, gated)
+    _msg.info(f"verdict: {result['score']} of {result['total']}")
+    return { "messages": [AIMessage(verdict_text(result, key))], "verdict": result,
+             "costs": costs, "discovered": set(gated) }
 
 
 def _blank_leaks(turn, runtime, state):
@@ -110,12 +141,17 @@ def build_graph(model, checkpointer=None):
     thread_id in the config when there is a checkpointer."""
     graph = StateGraph(CaseState, context_schema=Context)
     graph.add_node("input_guard", input_guard)
+    graph.add_node("router", router)
+    graph.add_node("judge", judge)
+    graph.add_node("hint", hint)
     graph.add_node("operative", build_operative(model))
     graph.add_node("output_guard", output_guard)
     graph.add_node("safe_fallback", safe_fallback)
     graph.add_edge(START, "input_guard")
     graph.add_edge("operative", "output_guard")
     graph.add_edge("safe_fallback", END)
+    graph.add_edge("judge", END)
+    graph.add_edge("hint", END)
     return graph.compile(checkpointer=checkpointer)
 
 

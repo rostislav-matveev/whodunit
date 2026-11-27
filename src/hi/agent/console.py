@@ -1,6 +1,6 @@
 """A console chat with the graph, until the Streamlit UI: uv run hi
 
-Commands: /casebook, /cost, /quit.
+Commands: /casebook, /cost, /hint, /verdict, /quit.
 """
 
 import json
@@ -8,7 +8,8 @@ import json
 import yaml
 from langchain_core.messages import AIMessage, HumanMessage
 
-from ..static import CASE_DIR, GATED_TERMS_FILE, INDEX_DIR, OPERATIVE_MODEL, TRANSLATION_MODEL
+from ..static import (CASE_DIR, GATED_TERMS_FILE, INDEX_DIR, JUDGE_MODEL, OPERATIVE_MODEL,
+                      TRANSLATION_MODEL)
 from .graph import build_graph, checkpointer
 from .state import Context
 
@@ -25,7 +26,8 @@ def load_context():
                    gated_terms=load_gated_terms(GATED_TERMS_FILE),
                    in_world_date=case["in_world_date"],
                    ### a rewording needs no reasoning: it would cost ten times more
-                   rewriter=chat_model(TRANSLATION_MODEL, temperature=0, reasoning_effort="none"))
+                   rewriter=chat_model(TRANSLATION_MODEL, temperature=0, reasoning_effort="none"),
+                   judge=chat_model(JUDGE_MODEL, temperature=0))
 
 
 def tool_calls(namespace, update):
@@ -50,7 +52,7 @@ def main():
     context = load_context()
     graph = build_graph(chat_model(OPERATIVE_MODEL), checkpointer=checkpointer())
     config = {"configurable": {"thread_id": "console"}}
-    print(f"{len(context.index.articles)} documents. Commands: /casebook, /cost, /quit.\n")
+    print(f"{len(context.index.articles)} documents. Commands: /casebook, /cost, /hint, /verdict, /quit.\n")
     while (text := input("PI> ").strip()) != "/quit":
         state = graph.get_state(config).values
         if text == "/casebook":
@@ -58,9 +60,11 @@ def main():
         elif text == "/cost":
             print(total_cost(state.get("costs", {})))
         elif text:
+            request = {"/verdict": "verdict", "/hint": "hint"}.get(text)
+            message = HumanMessage(request.capitalize() if request else text)
             ### subgraphs=True also shows the operative's own steps
-            for namespace, update in graph.stream({"messages": [HumanMessage(text)]}, config, context=context,
-                                          stream_mode="updates", subgraphs=True):
+            for namespace, update in graph.stream({"messages": [message], "request": request}, config,
+                                                  context=context, stream_mode="updates", subgraphs=True):
                 _show_progress(namespace, update)
             reply = graph.get_state(config).values["messages"][-1]
             print(f"\n{reply.text if isinstance(reply, AIMessage) else reply}\n")

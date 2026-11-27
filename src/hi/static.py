@@ -16,12 +16,13 @@ INDEX_DIR = PROJECT_DIR / "data" / "index"
 AMERICAN_STORIES_DIR = PROJECT_DIR / "data" / "american_stories" # year archives, matches
 PLEIAS_DIR = PROJECT_DIR / "data" / "pleias"   # French issues of the case years, matches
 GATED_TERMS_FILE = CASE_DIR / "gated_terms.yaml"
+ANSWER_KEY_FILE = CASE_DIR / "answer_key.yaml"     # loaded only by the judge and the output guard
 RENDERED_DIR = PROJECT_DIR / "static" / "rendered"     # documents opened in browser tabs
 INVESTIGATIONS_DB = PROJECT_DIR / "data" / "investigations.sqlite"   # checkpoints, saved names
 PENDING_FILE = PROJECT_DIR / "data" / "pending.json"   # extracted articles waiting for review
 PROCESSED_FILE = PROJECT_DIR / "data" / "processed_pages.txt"   # page keys already extracted
 
-__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "PLEIAS_DIR", "GATED_TERMS_FILE",
+__all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "PLEIAS_DIR", "GATED_TERMS_FILE", "ANSWER_KEY_FILE",
             "RENDERED_DIR", "INVESTIGATIONS_DB", "PENDING_FILE", "PROCESSED_FILE"]
 
 ################################################################################

@@ -308,7 +308,7 @@ START → input_guard ──blocked──→ refuse → END
              │
              ▼
           router ──verdict──→ judge → END
-             │
+             │    ──hint──→ hint → END
              ▼
    operative  (create_agent + middleware)
              │
@@ -323,8 +323,11 @@ START → input_guard ──blocked──→ refuse → END
   a few regular expressions for obvious injection phrases ("ignore
   previous instructions", "system prompt"). A blocked message gets a short
   in-character refusal and the graph ends. LLM classifier later (Step 11).
-- **`router`**: sends a Verdict request to the judge, everything else to
-  the operative.
+- **`router`**: the Verdict and Hint buttons send an ordinary message with
+  `request` set to "verdict" or "hint" in the graph input; the router
+  sends them to the judge or the hint node, everything else to the
+  operative, and resets `request` so the next message goes to the
+  operative again.
 - **`operative`**: the agent with tools; its own loop of model and tool
   calls runs inside this node.
 - **`output_guard`**: deterministic checks:
@@ -341,7 +344,22 @@ START → input_guard ──blocked──→ refuse → END
   last night and is mumbling incoherently. Try putting the question
   another way."* and the incident is logged. `guard_attempts` and
   `guard_feedback` reset each turn.
-- **`judge`**: grades the casebook against the answer key.
+- **`judge`**: grades the casebook against the answer key, then reveals
+  the solution. Rules decide which facts can count: a fact is a candidate
+  only if a casebook entry still standing (not rejected, withdrawn or
+  cleared) cites one of its `established_by` documents. The judge model
+  (`JUDGE_MODEL`, one call, about $0.006) only decides whether such an
+  entry states the fact in substance; citing the right document without
+  the conclusion is not enough. The culprit is checked by rules: an
+  accused suspect named like the thief earns `culprit_weight` (5; the
+  facts are worth 10). The verdict and the reveal are rendered from the
+  answer key, with no model call; afterwards every gated entity counts as
+  discovered, since the reveal names them all.
+- **`hint`**: what kind of detail to look for next, from hand-written
+  hints in the answer key, two per link of the chain. The first link with
+  none of its documents retrieved picks the hints; a second press gives
+  the second hint. No model call, and a test checks that no hint names a
+  gated term.
 
 ### Middleware inside the operative
 
@@ -401,6 +419,9 @@ class CaseState(AgentState):                     # AgentState provides `messages
     guard_attempts: int
     guard_feedback: str | None
     costs: Annotated[dict, merge_costs]          # AI message ID -> Cost
+    request: str | None                          # "verdict" or "hint", reset by the router
+    verdict: dict                                # the graded casebook
+    hints_given: list[str]
 ```
 
 One schema shared by the outer graph and the operative (same-named keys
@@ -730,8 +751,10 @@ Thin end-to-end slice first, then deepen.
    `dismiss_document` / `restore_document` (`archive_search` dropped).
 10. Query translation (multi-query, English↔French, period wording) in
     `search_case_file`; decomposition stays in the prompt.
-11. Router and modes, `verdict` judge, hints, LLM output guard,
-    interrupts for lead approval.
+11. Router, `verdict` judge and reveal, hints, LLM output guard.
+    Interrupts for lead approval are dropped: the prompt and the
+    per-turn search limit already keep the operative from chasing leads,
+    and an interrupt would add an approval round-trip to every turn.
 12. UI: evidence board, timeline, graph picture, export, paper styling,
     "Always translate" switch.
 
@@ -747,7 +770,7 @@ Thin end-to-end slice first, then deepen.
   and 4 casebook calls per turn, so the operative cannot run the whole
   chain in one reply.
 - **Hint button** (like "Ask a friend" in Sprint 1): suggests what kind of
-  detail to look for next, never the answer.
+  detail to look for next, never the answer (see `hint` above).
 - **Final verdict**: an LLM judge compares the casebook with the hidden
   answer key and gives a graded score with explanations.
 

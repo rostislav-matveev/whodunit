@@ -147,6 +147,29 @@ def test_search_adds_safe_rewordings_and_their_cost(context):
     assert "Perugia took" not in result and "rewrite1" in state["costs"]
 
 
+def test_verdict_goes_to_the_judge_once(context):
+    graph = build_graph(ScriptedModel(messages=iter([AIMessage("Back to work.")])),
+                        checkpointer=checkpointer())
+    config = {"configurable": {"thread_id": "t"}}
+    state = graph.invoke({"messages": [HumanMessage("Verdict")], "request": "verdict"}, config,
+                         context=context)
+    assert state["messages"][-1].text.startswith("Verdict: 0 of ")
+    assert "What really happened." in state["messages"][-1].text
+    assert state["discovered"] == set(GATED) and state["request"] is None
+    state = graph.invoke({"messages": [HumanMessage("And now?")]}, config, context=context)
+    assert state["messages"][-1].text == "Back to work."
+
+
+def test_hint_goes_to_the_hints(context):
+    graph = build_graph(ScriptedModel(messages=iter([])), checkpointer=checkpointer())
+    config = {"configurable": {"thread_id": "t"}}
+    for _ in range(2):
+        state = graph.invoke({"messages": [HumanMessage("Hint")], "request": "hint"}, config,
+                             context=context)
+    assert state["messages"][-1].text.startswith("A thought, chief.")
+    assert len(state["hints_given"]) == 2 and state["hints_given"][0] != state["hints_given"][1]
+
+
 def test_failed_rewording_searches_the_query_alone(context):
     rewriter = Rewriter("", "", [], fail=True)
     script = [calls(call("search_case_file", 1, query="painting stolen")), AIMessage("Found it.")]

@@ -55,6 +55,9 @@ class CaseState(AgentState):
     guard_attempts: NotRequired[int]
     guard_feedback: NotRequired[str | None]
     costs: NotRequired[Annotated[dict, merge_costs]]           # AI message ID -> Cost
+    request: NotRequired[str | None]      # "verdict" or "hint" with the input; reset at once
+    verdict: NotRequired[dict]            # the graded casebook, once the PI asked for it
+    hints_given: NotRequired[list[str]]
 
 
 @dataclass
@@ -67,3 +70,4 @@ class Context:
     gated_terms: dict     # {entity id: [variants]}
     in_world_date: str
     rewriter: Any = None  # chat model for query translation; None: no other wordings
+    judge: Any = None     # chat model grading the casebook for the verdict
