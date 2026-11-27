@@ -173,6 +173,49 @@ def test_casebook_tools(context):
     assert state["active_conjecture"] == cid and conjecture["history"][0]["turn"] == 1
 
 
+def test_dismissed_document_leaves_searches_until_restored(context):
+    doc = "aaaa000000000001"
+    search = lambda n: call("search_case_file", n, query="painting stolen")
+    script = [ calls(search(1)),
+               calls(call("dismiss_document", 2, doc_id=doc, reason="a rumour")),
+               calls(search(3)),
+               calls(call("restore_document", 4, doc_id=doc, reason="the PI wants it back")),
+               calls(search(5)),
+               AIMessage("Done.") ]
+    state = run(context, script, "Dismiss it, then bring it back.")
+    found = [f"[doc:{doc}]" in t for t in tool_results(state)]
+    assert found == [True, False, False, False, True]
+    entry = state["casebook"]["documents"][doc]
+    assert entry["status"] == "restored"
+    assert [h["change"] for h in entry["history"]] == ["dismissed", "dismissed → restored"]
+
+
+def test_timeline_and_quote_check(context):
+    doc, unseen = "aaaa000000000001", "ffff000000000000"
+    quote = "The painting was stolen from the museum."
+    script = [ calls(call("check_quote", 0, doc_id=doc, quote="Vincent Perugia")),  # before discovery
+               calls(call("search_case_file", 1, query="painting stolen")),
+               calls(call("add_event", 2, date="1911-08-21", time="07:20", text="Taken",
+                          doc_id=doc, quote=quote)),
+               calls(call("add_event", 3, date="1911-08-20", text="Last seen", doc_id=doc, quote=quote)),
+               calls(call("add_event", 4, date="21 August 1911", text="Taken", doc_id=doc, quote=quote)),
+               calls(call("show_timeline", 5)),
+               calls(call("check_quote", 6, doc_id=doc, quote="The painting was stolen")),
+               calls(call("check_quote", 7, doc_id=doc, quote="The panting was stolen")),
+               calls(call("check_quote", 8, doc_id=doc, quote="A ladder was found")),
+               calls(call("check_quote", 9, doc_id=unseen, quote="glass cases")),
+               AIMessage("Done.") ]
+    gated, *results = tool_results(run(context, script, "Build the timeline."))
+    assert gated == GATED_REFUSAL
+    assert results[3].startswith("Give the date as YYYY-MM-DD")
+    assert results[4].splitlines() == [f"1911-08-20: Last seen [doc:{doc}]",
+                                       f"1911-08-21 07:20: Taken [doc:{doc}]"]
+    assert results[5] == f"The quote is in document {doc}."
+    assert results[6].startswith("The quote is nearly in")
+    assert results[7].startswith("The quote is not in")
+    assert "not returned by any search" in results[8]
+
+
 def test_search_limit(context):
     searches = [calls(call("search_case_file", n, query="museum")) for n in range(MAX_SEARCH_CALLS + 1)]
     state = run(context, [*searches, AIMessage("Enough.")], "Search a lot.")

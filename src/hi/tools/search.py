@@ -75,6 +75,7 @@ from langgraph.types import Command
 
 from ..retrieval.gating import entities_in
 from ..retrieval.search import search
+from .casebook import dismissed_ids
 
 
 @tool
@@ -87,7 +88,8 @@ def search_case_file(query: str, runtime: ToolRuntime[Context],
     dates as YYYY-MM-DD."""
     context, state = runtime.context, runtime.state
     index = context.index
-    allowed = ( allowed_mask(index.doc_ids, index.requires, state.get("retrieved_doc_ids", set()))
+    allowed = ( allowed_mask(index.doc_ids, index.requires, state.get("retrieved_doc_ids", set()),
+                             dismissed_ids(state.get("casebook", {})))
                 & _filter_mask(index, language, date_from, date_to) )
     found = search(index, context.embedder, query, allowed)
     views = [article_view(index, doc_id, matched) for doc_id, matched in found]

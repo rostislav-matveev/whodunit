@@ -275,19 +275,25 @@ code where possible:
    with an `action` parameter: `add_conjecture`, `add_suspect`,
    `add_evidence`, `set_status`, `focus_conjecture` / `unfocus`. See
    [Casebook](#casebook). Shown in the UI as an evidence board.
-3. **`archive_search`** — live search in Chronicling America (and possibly
-   Gallica), restricted to dates before the cut-off.
-4. **`timeline`** — build and order events from cited sources.
-5. **`check_quote`** — verify that a quotation appears in the cited
-   document.
-6. **`dismiss_document(doc_id, reason)`** / **`restore_document`** —
+3. **`add_event`** / **`show_timeline`** — the case timeline: dated
+   events (YYYY-MM-DD, optional HH:MM) in the casebook, each backed by a
+   quote checked like evidence; `show_timeline` lists them in date order.
+4. **`check_quote`** — verify that a quotation appears in a document a
+   search returned. It answers with a verdict only (in, nearly in, not
+   in, with the match score), never with document text, so it cannot
+   show parts of a truncated article the model was not given.
+5. **`dismiss_document(doc_id, reason)`** / **`restore_document`** —
    remove an article from future searches (same pre-ranking mask as
    locks). Dismissals are append-only casebook entries (see
    [Casebook](#casebook)); restoring is a status change. The PI uses a
    button on each article card; the operative calls the tool only when the
    PI asks. Already-cited articles stay citable. Dismissing a planted
    document is allowed and always reversible.
-7. Possibly **`map_places`** — plot addresses in Paris on a map.
+6. Possibly **`map_places`** — plot addresses in Paris on a map.
+
+`archive_search`, a live search of Chronicling America and Gallica, is
+dropped: both block scripted searches, which is why the corpus is built
+from local matches.
 
 ## Architecture
 
@@ -422,6 +428,7 @@ Suspect:    id, name (as written in the documents), description,
             evidence: [Evidence], conjectures: [conjecture ids], history
 Evidence:   doc_id, quote, stance (for | against), note
 Document:   doc_id, status (dismissed | restored), history
+Event:      id, date, time, text, doc_id, quote, turn   (no status: only added)
 history:    [(turn, old status → new status, reason)]
 ```
 
@@ -680,7 +687,7 @@ src/hi/
     corpus/app.py           corpus side tool (Streamlit); corpus/pipeline.py its steps
     corpus/                 fetching, extraction and cleaning, deduplication, IDs
     retrieval/              normaliser, chunking, embeddings, BM25, store, fusion, locks
-    tools/                  search_case_file, casebook tools, later archive_search etc.
+    tools/                  search_case_file, casebook tools (with timeline, dismissals, check_quote)
     agent/                  state, middleware, guards, operative, outer graph
     ui/                     Streamlit pages, render_document
 app.py                      main Streamlit entry point (`uv run streamlit run app.py`)
@@ -713,8 +720,8 @@ Thin end-to-end slice first, then deepen.
 
 **Phase C: depth and requirements (about 6–8 h)**
 
-9. Remaining tools: `archive_search`, `timeline`, `check_quote`,
-   `dismiss_document`.
+9. Remaining tools: `add_event` / `show_timeline`, `check_quote`,
+   `dismiss_document` / `restore_document` (`archive_search` dropped).
 10. Query translation (multi-query, decomposition, English↔French).
 11. Router and modes, `verdict` judge, hints, LLM output guard,
     interrupts for lead approval.

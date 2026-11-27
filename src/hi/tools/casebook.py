@@ -1,11 +1,14 @@
-"""Casebook tools: conjectures, suspects, evidence, statuses and focus.
+"""Casebook tools: conjectures, suspects, evidence, statuses and focus;
+timeline events; dismissed documents; and two read-only tools, a quote
+check and the timeline.
 
 The casebook is append-only: entries are added, then only change status,
 each change recorded in the entry's history. A tool returns the change
 as a delta for the merge_by_id reducer (see agent.state). A refused call
 returns a plain message and changes nothing.
 
-Conjecture IDs start with C, suspect IDs with S.
+Conjecture IDs start with C, suspect IDs with S, event IDs with E;
+document entries are keyed by the document ID.
 """
 
 ################################################################################
@@ -25,14 +28,22 @@ from ..retrieval.text import words
 from ..static import QUOTE_FUZZY_THRESHOLD
 
 
+def quote_score(quote, text):
+    """How well the quote matches the text, 0 to 100: 100 when it is in
+    the text exactly after normalisation, else the best fuzzy match."""
+    quote, text = " ".join(words(quote)), " ".join(words(text))
+    if not quote:
+        return 0
+    return 100 if quote in text else fuzz.partial_ratio(quote, text)
+
+
 def quote_found(quote, text):
     """True if the quote is in the text: exactly after normalisation,
     or nearly (OCR fixes, a dropped word)."""
-    quote, text = " ".join(words(quote)), " ".join(words(text))
-    return bool(quote) and (quote in text or fuzz.partial_ratio(quote, text) >= QUOTE_FUZZY_THRESHOLD)
+    return quote_score(quote, text) >= QUOTE_FUZZY_THRESHOLD
 
 
-__all__ += ["quote_found"]
+__all__ += ["quote_score", "quote_found"]
 
 ################################################################################
 ### Helpers
@@ -66,6 +77,22 @@ def _entry(runtime, entry_id):
 
 def _missing(runtime, ids):
     return [i for i in ids if _entry(runtime, i)[1] is None]
+
+
+def _not_retrieved(runtime, doc_id):
+    """Refusal if no search of this investigation returned the document."""
+    if doc_id not in runtime.state.get("retrieved_doc_ids", set()):
+        return f"Document {doc_id} was not returned by any search in this investigation."
+    return None
+
+
+def _quote_refusal(runtime, doc_id, quote):
+    """Refusal unless the quote comes from a document a search returned."""
+    if refusal := _not_retrieved(runtime, doc_id):
+        return refusal
+    if not quote_found(quote, runtime.context.index.articles[doc_id]["text"]):
+        return f"The quote is not in document {doc_id}: copy it exactly."
+    return None
 
 
 def _update(runtime, text, casebook=None, **state):
@@ -126,10 +153,8 @@ def add_evidence(entry_id: str, doc_id: str, quote: str, stance: Literal["for", 
     section, _ = _entry(runtime, entry_id)
     if section is None:
         return f"Unknown conjecture or suspect: {entry_id}."
-    if doc_id not in runtime.state.get("retrieved_doc_ids", set()):
-        return f"Document {doc_id} was not returned by any search in this investigation."
-    if not quote_found(quote, runtime.context.index.articles[doc_id]["text"]):
-        return f"The quote is not in document {doc_id}: copy it exactly."
+    if refusal := _quote_refusal(runtime, doc_id, quote):
+        return refusal
     evidence = {"doc_id": doc_id, "quote": quote, "stance": stance, "note": note}
     return _update(runtime, f"Evidence added to {entry_id}.",
                    {section: {entry_id: {"evidence": [evidence]}}})
@@ -170,6 +195,103 @@ def unfocus(runtime: ToolRuntime[Context]) -> Command:
     return _update(runtime, "Exploring again.", active_conjecture=None)
 
 
-CASEBOOK_TOOLS = [add_conjecture, add_suspect, add_evidence, set_status, focus_conjecture, unfocus]
+################################################################################
+### Timeline
+import re
 
-__all__ += ["CASEBOOK_TOOLS"] + [t.name for t in CASEBOOK_TOOLS]
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_TIME = re.compile(r"\d{2}:\d{2}")
+
+
+@tool
+def add_event(date: str, text: str, doc_id: str, quote: str, runtime: ToolRuntime[Context],
+              time: str = "") -> Command | str:
+    """Add a dated event to the case timeline, backed by a quote copied
+    exactly from a document returned by a search. The date is YYYY-MM-DD,
+    the time HH:MM if the document gives one."""
+    ### ISO dates and times sort as text
+    if not _DATE.fullmatch(date) or time and not _TIME.fullmatch(time):
+        return "Give the date as YYYY-MM-DD and the time, if known, as HH:MM."
+    if refusal := _quote_refusal(runtime, doc_id, quote):
+        return refusal
+    eid = _new_id("E", runtime)
+    entry = { "id": eid, "date": date, "time": time, "text": text, "doc_id": doc_id,
+              "quote": quote, "turn": _turn(runtime) }
+    return _update(runtime, f"Added event {eid}.", {"events": {eid: entry}})
+
+
+@tool
+def show_timeline(runtime: ToolRuntime[Context]) -> str:
+    """The case timeline: the recorded events in date order, with their sources."""
+    events = sorted(runtime.state.get("casebook", {}).get("events", {}).values(),
+                    key=lambda e: (e["date"], e["time"]))
+    if not events:
+        return "The timeline is empty."
+    return "\n".join(f"{e['date']} {e['time']}".rstrip() + f": {e['text']} [doc:{e['doc_id']}]"
+                     for e in events)
+
+
+################################################################################
+### Dismissed documents
+
+
+def dismissed_ids(casebook):
+    """Documents whose current status is dismissed, for the search mask."""
+    return {d for d, entry in casebook.get("documents", {}).items() if entry["status"] == "dismissed"}
+
+
+def _document_status(runtime, doc_id):
+    return runtime.state.get("casebook", {}).get("documents", {}).get(doc_id, {}).get("status")
+
+
+def _document_change(runtime, doc_id, status, reason):
+    old = _document_status(runtime, doc_id)
+    change = {"turn": _turn(runtime), "change": f"{old} → {status}" if old else status, "reason": reason}
+    return _update(runtime, f"Document {doc_id} {status}.",
+                   {"documents": {doc_id: {"doc_id": doc_id, "status": status, "history": [change]}}})
+
+
+@tool
+def dismiss_document(doc_id: str, reason: str, runtime: ToolRuntime[Context]) -> Command | str:
+    """Leave a document out of future searches, with the reason. It stays
+    citable and can be restored."""
+    if refusal := _not_retrieved(runtime, doc_id):
+        return refusal
+    if _document_status(runtime, doc_id) == "dismissed":
+        return f"Document {doc_id} is already dismissed."
+    return _document_change(runtime, doc_id, "dismissed", reason)
+
+
+@tool
+def restore_document(doc_id: str, reason: str, runtime: ToolRuntime[Context]) -> Command | str:
+    """Let a dismissed document appear in searches again, with the reason."""
+    if _document_status(runtime, doc_id) != "dismissed":
+        return f"Document {doc_id} is not dismissed."
+    return _document_change(runtime, doc_id, "restored", reason)
+
+
+__all__ += ["dismissed_ids"]
+
+################################################################################
+### Quote check
+
+
+@tool
+def check_quote(doc_id: str, quote: str, runtime: ToolRuntime[Context]) -> str:
+    """Check whether a quotation appears in a document returned by a search."""
+    if refusal := _not_retrieved(runtime, doc_id):
+        return refusal
+    ### a verdict only: a passage could show text the model was never given
+    score = quote_score(quote, runtime.context.index.articles[doc_id]["text"])
+    if score == 100:
+        return f"The quote is in document {doc_id}."
+    if score >= QUOTE_FUZZY_THRESHOLD:
+        return f"The quote is nearly in document {doc_id} (match {score:.0f}%, OCR differences)."
+    return f"The quote is not in document {doc_id} (best match {score:.0f}%)."
+
+
+CASEBOOK_TOOLS = [add_conjecture, add_suspect, add_evidence, set_status, focus_conjecture, unfocus,
+                  add_event, dismiss_document, restore_document]
+READ_TOOLS = [check_quote, show_timeline]       ### read-only, so no per-turn limit
+
+__all__ += ["CASEBOOK_TOOLS", "READ_TOOLS"] + [t.name for t in CASEBOOK_TOOLS + READ_TOOLS]
