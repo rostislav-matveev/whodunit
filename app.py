@@ -6,10 +6,11 @@ casebook, with the evidence board, the timeline and dismissed documents. In the
 sidebar: new, saved and continued investigations, the Hint and Verdict
 buttons, the model and the running cost. The graph's checkpointer, a
 SQLite database, holds the conversations and casebooks; session_state
-only the current thread ID and UI state.
+only the current thread ID, also kept in the URL, and UI state.
 """
 
 import json
+import re
 import uuid
 from functools import partial
 
@@ -120,8 +121,21 @@ def sidebar():
         return st.selectbox("Model", names, index=names.index(OPERATIVE_MODEL)), controls
 
 
+def _thread_id():
+    """The investigation's thread: kept in the URL too, so a reload or a
+    link to a page keeps it. Only an ID as the app makes them is taken
+    from the URL, never a saved snapshot's thread."""
+    if "thread_id" not in st.session_state:
+        from_url = st.query_params.get("thread", "")
+        st.session_state.thread_id = ( from_url if re.fullmatch(r"[0-9a-f]{32}", from_url)
+                                       else uuid.uuid4().hex )
+    st.query_params["thread"] = st.session_state.thread_id
+    return st.session_state.thread_id
+
+
 def _switch(thread_id):
     st.session_state.thread_id = thread_id
+    st.query_params["thread"] = thread_id
     st.rerun()
 
 
@@ -197,8 +211,7 @@ def investigation_page(graph, state, config, context):
 
 
 def main():
-    st.session_state.setdefault("thread_id", uuid.uuid4().hex)
-    config = {"configurable": {"thread_id": st.session_state.thread_id}}
+    config = {"configurable": {"thread_id": _thread_id()}}
     context = _context()
     model, controls = sidebar()
     graph = _graph(model)
