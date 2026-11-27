@@ -1,14 +1,16 @@
 """Whodunit: uv run streamlit run app.py
 
-The investigation: chat with the operative, the documents its searches
-found, and in the sidebar new, saved and continued investigations, the
-model and the running cost. The graph's checkpointer, a SQLite database,
-holds the conversations and casebooks; session_state only the current
-thread ID.
+Pages (st.navigation): the investigation, a chat with the operative and
+the documents its searches found; more pages come in step 12. In the
+sidebar: new, saved and continued investigations, the Hint and Verdict
+buttons, the model and the running cost. The graph's checkpointer, a
+SQLite database, holds the conversations and casebooks; session_state
+only the current thread ID and UI state.
 """
 
 import json
 import uuid
+from functools import partial
 
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -21,8 +23,10 @@ from hi.models import Models
 from hi.static import INVESTIGATIONS_DB, OPERATIVE_MODEL
 from hi.ui.documents import document_url
 from hi.ui.investigations import resume, save, saved_names
+from hi.ui.look import APP_CSS
 
 st.set_page_config(page_title="Whodunit", layout="wide")
+st.html(f"<style>{APP_CSS}</style>")
 
 ################################################################################
 ### Loaded once per server
@@ -133,31 +137,37 @@ def investigation_controls(graph, state):
         st.rerun()   # the new name in the list
 
 
-def run_turn(graph, text, config, context):
-    """Run the PI's message through the graph, showing tool calls live."""
+def request_buttons(state):
+    """Hint and Verdict; the Verdict reveals the solution, so it asks
+    first. A request is run by the investigation page."""
+    hint, verdict = st.columns(2)
+    if hint.button("Hint", use_container_width=True):
+        st.session_state.request = "hint"
+    with verdict.popover("Verdict", use_container_width=True, disabled="verdict" in state):
+        st.markdown("Your casebook will be graded and the solution revealed. "
+                    "The case is closed after that.")
+        if st.button("Ask for the verdict"):
+            st.session_state.request = "verdict"
+
+
+def run_turn(graph, text, config, context, request=None):
+    """Run the PI's message, or a Hint or Verdict request, through the
+    graph, showing tool calls live."""
     with st.chat_message("user"):
         st.markdown(text)
     with st.status("The operative is on it...") as status:
-        for namespace, update in graph.stream({"messages": [HumanMessage(text)]}, config, context=context,
-                                              stream_mode="updates", subgraphs=True):
+        for namespace, update in graph.stream({"messages": [HumanMessage(text)], "request": request},
+                                              config, context=context, stream_mode="updates",
+                                              subgraphs=True):
             for call in tool_calls(namespace, update):
                 status.write(f"{call['name']}: {json.dumps(call['args'], ensure_ascii=False)}")
     st.rerun()   # draw everything again from the new state
 
 
-def main():
-    st.session_state.setdefault("thread_id", uuid.uuid4().hex)
-    config = {"configurable": {"thread_id": st.session_state.thread_id}}
-    context = _context()
-    model, controls = sidebar()
-    graph = _graph(model)
-    state = graph.get_state(config).values
-    with controls:
-        investigation_controls(graph, state)
-    st.sidebar.caption(f"Cost so far: {total_cost(state.get('costs', {}))}")
+def investigation_page(graph, state, config, context):
+    st.title("The investigation")
     messages, retrieved = state.get("messages", []), state.get("retrieved_doc_ids", set())
     articles = context.index.articles
-
     chat, documents = st.columns([2, 1])
     with documents:
         st.subheader("Documents found")
@@ -172,9 +182,32 @@ def main():
                         _show_calls(calls)
                         text = _with_links(text, articles, retrieved)
                     st.markdown(text)
+    if request := st.session_state.pop("request", None):
+        with box:
+            run_turn(graph, request.capitalize(), config, context, request)
     if text := st.chat_input("Your instructions, chief?"):
         with box:
             run_turn(graph, text, config, context)
+
+
+def main():
+    st.session_state.setdefault("thread_id", uuid.uuid4().hex)
+    config = {"configurable": {"thread_id": st.session_state.thread_id}}
+    context = _context()
+    model, controls = sidebar()
+    graph = _graph(model)
+    state = graph.get_state(config).values
+    with controls:
+        investigation_controls(graph, state)
+        request_buttons(state)
+    st.sidebar.caption(f"Cost so far: {total_cost(state.get('costs', {}))}")
+    investigation = st.Page(partial(investigation_page, graph, state, config, context),
+                            title="Investigation", url_path="investigation", default=True)
+    page = st.navigation([investigation])
+    ### a Hint or Verdict is answered in the chat
+    if "request" in st.session_state and page.title != investigation.title:
+        st.switch_page(investigation)
+    page.run()
 
 
 main()
