@@ -84,3 +84,39 @@ def test_graph_dot_has_every_node_and_the_operative_cluster():
                  "operative:model", "operative:tools"):
         assert f'"{node}"' in dot
     assert "subgraph cluster_operative" in dot and '"router" -> "judge" [style=dashed];' in dot
+
+
+class Translator:
+    """Stands for the translation model; counts its calls."""
+    def __init__(self):
+        self.calls = 0
+
+    def with_structured_output(self, schema):
+        self.schema = schema
+        return self
+
+    def invoke(self, messages):
+        self.calls += 1
+        return self.schema(title="The theft", text=f"English {self.calls}.\n\nSecond paragraph.")
+
+
+def test_translation_is_cached_per_text_and_linked(tmp_path, monkeypatch):
+    import hi.ui.documents as documents
+    import hi.ui.translation as translation
+    monkeypatch.setattr(translation, "TRANSLATION_DIR", tmp_path / "translations")
+    monkeypatch.setattr(documents, "RENDERED_DIR", tmp_path / "rendered")
+    article = { "id": "aaaa000000000001", "label": "Le Matin", "date": "1911-08-24", "page": 1,
+                "url": None, "lang": "fr", "synthetic": False, "title": "Le vol", "text": "Un texte." }
+    model = Translator()
+    assert translation.translate(model, article) == translation.translate(model, article)
+    assert model.calls == 1                                    # the second came from the cache
+    translation.translate(model, {**article, "text": "Un autre texte."})
+    assert model.calls == 2                                    # an edited text is translated again
+    documents.document_url(article)
+    original = (tmp_path / "rendered" / "aaaa000000000001.html").read_text()
+    documents.english_url(article)
+    english = (tmp_path / "rendered" / "aaaa000000000001.en.html").read_text()
+    assert 'href="aaaa000000000001.en.html">English' in original
+    assert "Machine translation" in english and "English 1." in english and 'lang="en"' in english
+    assert documents.reading_url(article, model, always=True).endswith(".en.html")
+    assert documents.reading_url(article, model, always=False).endswith("01.html")

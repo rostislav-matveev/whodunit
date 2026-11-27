@@ -4,19 +4,20 @@ this investigation returned, with filters."""
 import streamlit as st
 
 from ..tools.casebook import dismissed_ids
-from .documents import document_url
+from .casebook import translation_control
+from .documents import reading_url
 
 __all__ = ["case_file_page"]
 
 
-def _line(article, dismissed):
+def _line(article, dismissed, url):
     page = f", p. {article['page']}" if article["page"] else ""
     marks = (" · *reconstructed*" if article["synthetic"] else "") + (" · *dismissed*" if dismissed else "")
     return (f"**{article['label']}**, {article['date']}{page}{marks}  \n"
-            f"[{article['title'] or '(no headline)'}]({document_url(article)})")
+            f"[{article['title'] or '(no headline)'}]({url})")
 
 
-def case_file_page(state, context, briefing):
+def case_file_page(state, context, briefing, translator):
     st.title("The case file")
     with st.expander("The briefing", expanded=not state.get("messages")):
         st.markdown(briefing)
@@ -36,5 +37,9 @@ def case_file_page(state, context, briefing):
               and (not sources or a["label"] in sources) and first <= a["date"] <= last ]
     dismissed = dismissed_ids(state.get("casebook", {}))
     st.caption(f"{len(shown)} of {len(found)} documents")
-    for a in shown:
-        st.markdown(_line(a, a["id"] in dismissed))
+    always = st.session_state.get("always_translate", False)
+    with st.spinner("Translating..."):
+        for a in shown:
+            line, english = st.columns([5, 1])
+            line.markdown(_line(a, a["id"] in dismissed, reading_url(a, translator, always)))
+            translation_control(translator, a, english)

@@ -1,6 +1,6 @@
 """The Casebook page, and the PI's own changes to the casebook: pursue a
 conjecture, reopen a rejected one or a cleared suspect, add evidence,
-dismiss and restore documents.
+dismiss and restore documents; and the Translate button of documents.
 
 The PI's changes are written with graph.update_state, so the checkpoint
 stays the single source of truth; they are built and checked by the
@@ -22,7 +22,8 @@ import streamlit as st
 
 from ..tools.casebook import (document_change, document_status, evidence_change, find_entry,
                               quote_refusal, status_change)
-from .documents import document_url
+from .documents import document_url, english_url
+from .translation import cached_translation, translate
 
 
 def _apply(graph, config, update):
@@ -59,9 +60,23 @@ def _add_evidence(graph, state, config, articles, doc_id):
                                                            stance, note)})
 
 
-def document_actions(graph, state, config, context, doc_id):
-    """Dismiss and + Evidence under a document found by a search."""
-    dismiss, evidence = st.columns(2)
+def translation_control(translator, article, where):
+    """For a French document: its English page if translated, else a
+    Translate button (a model call, then cached for good)."""
+    if article["lang"] != "fr":
+        return
+    if cached_translation(article):
+        where.markdown(f"[English ↗]({english_url(article)})")
+    elif where.button("Translate", key=f"translate-{article['id']}", use_container_width=True):
+        with st.spinner("Translating..."):
+            translate(translator, article)
+        st.rerun()
+
+
+def document_actions(graph, state, config, context, translator, doc_id):
+    """Dismiss, + Evidence and Translate under a document found by a search."""
+    dismiss, evidence, english = st.columns(3)
+    translation_control(translator, context.index.articles[doc_id], english)
     with dismiss.popover("Dismiss", use_container_width=True):
         reason = st.text_input("Why?", key=f"reason-{doc_id}")
         if st.button("Leave it out of searches", key=f"dismiss-{doc_id}", disabled=not reason.strip()):
@@ -70,7 +85,7 @@ def document_actions(graph, state, config, context, doc_id):
         _add_evidence(graph, state, config, context.index.articles, doc_id)
 
 
-__all__ += ["document_actions"]
+__all__ += ["translation_control", "document_actions"]
 
 ################################################################################
 ### The page

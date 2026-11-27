@@ -864,6 +864,19 @@ reasoning level (from `models.py`), running cost (from `Pricing`), the
 - Reconstructed documents keep their badge and may get their own look
   (typewriter type on plain paper for police memos).
 
+### Translation for reading
+
+A **Translate** button on French documents (in the documents found and
+the case file) asks `TRANSLATION_MODEL` (reasoning off, about $0.0005 an
+article) for the English headline and text. The result is kept in
+`data/translations/<doc_id>-<hash of the text>.json`: kept between
+sessions, shared by all investigations, and made again only if the text
+changes. The English opens in its own tab (`<id>.en.html`, marked as a
+machine translation, linked with the original both ways). **Always
+translate** in the sidebar opens French documents in English, translating
+each the first time it is shown. Display only: the operative searches
+and quotes the original, so evidence is always checked against it.
+
 ### Export
 
 A Markdown report, downloaded with `st.download_button`: the briefing,

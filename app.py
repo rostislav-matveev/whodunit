@@ -28,8 +28,8 @@ from hi.agent.graph import build_graph, checkpointer
 from hi.agent.guards import CITATION
 from hi.llm import total_cost
 from hi.models import Models
-from hi.static import CASE_DIR, INVESTIGATIONS_DB, OPERATIVE_MODEL
-from hi.ui.documents import document_url
+from hi.static import CASE_DIR, INVESTIGATIONS_DB, OPERATIVE_MODEL, TRANSLATION_MODEL
+from hi.ui.documents import document_url, reading_url
 from hi.tools.casebook import dismissed_ids
 from hi.ui.behind import behind_page
 from hi.ui.case_file import case_file_page
@@ -48,6 +48,13 @@ st.html(f"<style>{APP_CSS}</style>")
 @st.cache_resource(show_spinner="Loading the case file and the embedding model...")
 def _context():
     return load_context()
+
+
+@st.cache_resource
+def _translator():
+    """The model that translates French documents for reading."""
+    from hi.llm import chat_model
+    return chat_model(TRANSLATION_MODEL, temperature=0, reasoning_effort="none")
 
 
 @st.cache_resource
@@ -117,8 +124,8 @@ def _show_calls(calls):
 def _document_line(article):
     page = f", p. {article['page']}" if article["page"] else ""
     badge = " · *reconstructed*" if article["synthetic"] else ""
-    return (f"▸ {article['label']}, {article['date']}{page}{badge} — {article['title']} "
-            f"[open ↗]({document_url(article)})")
+    url = reading_url(article, _translator(), st.session_state.get("always_translate", False))
+    return f"▸ {article['label']}, {article['date']}{page}{badge} — {article['title']} [open ↗]({url})"
 
 
 ################################################################################
@@ -203,10 +210,11 @@ def investigation_page(graph, state, config, context):
     with documents:
         st.subheader("Documents found")
         dismissed = dismissed_ids(state.get("casebook", {}))
-        for doc_id in _found(messages, retrieved):
-            st.markdown(_document_line(articles[doc_id]) + (" · *dismissed*" if doc_id in dismissed else ""))
-            if doc_id not in dismissed:
-                document_actions(graph, state, config, context, doc_id)
+        with st.spinner("Translating..."):
+            for doc_id in _found(messages, retrieved):
+                st.markdown(_document_line(articles[doc_id]) + (" · *dismissed*" if doc_id in dismissed else ""))
+                if doc_id not in dismissed:
+                    document_actions(graph, state, config, context, _translator(), doc_id)
     with chat:
         box = st.container(height=600)
         with box:
@@ -236,12 +244,14 @@ def main():
         st.download_button("Export", report(state, context.index.articles, _briefing(), date.today()),
                            file_name="whodunit.md", mime="text/markdown", use_container_width=True,
                            disabled=not state.get("messages"))
+    st.sidebar.toggle("Always translate", key="always_translate",
+                      help="Open French documents in English (machine translation, made once and kept)")
     st.sidebar.caption(f"Cost so far: {total_cost(state.get('costs', {}))}")
     investigation = st.Page(partial(investigation_page, graph, state, config, context),
                             title="Investigation", url_path="investigation", default=True)
     casebook = st.Page(partial(casebook_page, graph, state, config, context),
                        title="Casebook", url_path="casebook")
-    case_file = st.Page(partial(case_file_page, state, context, _briefing()),
+    case_file = st.Page(partial(case_file_page, state, context, _briefing(), _translator()),
                         title="Case file", url_path="case-file")
     behind = st.Page(partial(behind_page, graph, state), title="Behind the scenes", url_path="behind")
     page = st.navigation([investigation, casebook, case_file, behind])

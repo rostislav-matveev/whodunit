@@ -49,16 +49,24 @@ _PAGE = """<!doctype html>
 """
 
 
-def render_document(article):
-    """A self-contained HTML page of an indexed article. All archive text
-    is escaped, so it stays data, not markup."""
+def render_document(article, english=None, english_available=False):
+    """A self-contained HTML page of an indexed article, or of its English
+    translation ({title, text}). All archive and model text is escaped,
+    so it stays data, not markup."""
     e = html.escape
+    title, text = (english["title"], english["text"]) if english else (article["title"], article["text"])
     page = f", p. {article['page']}" if article["page"] else ""
     link = f' — <a href="{e(article["url"])}">source</a>' if article["url"] else ""
-    ribbon = '<p class="ribbon">Reconstructed document</p>\n' if article["synthetic"] else ""
-    paragraphs = "\n".join(f"<p>{e(p)}</p>" for p in article["text"].split("\n\n") if p.strip())
-    return _PAGE.format(style=_STYLE, lang=e(article["lang"]), label=e(article["label"]), date=e(article["date"]),
-                        page=e(page), link=link, ribbon=ribbon, title=e(article["title"]),
+    if english:
+        link += f' — <a href="{e(article["id"])}.html">original</a>'
+    elif english_available:
+        link += f' — <a href="{e(article["id"])}.en.html">English</a>'
+    ribbons = ( ["Reconstructed document"] * article["synthetic"]
+                + ["Machine translation from the French"] * bool(english) )
+    ribbon = "".join(f'<p class="ribbon">{r}</p>\n' for r in ribbons)
+    paragraphs = "\n".join(f"<p>{e(p)}</p>" for p in text.split("\n\n") if p.strip())
+    return _PAGE.format(style=_STYLE, lang="en" if english else e(article["lang"]), label=e(article["label"]),
+                        date=e(article["date"]), page=e(page), link=link, ribbon=ribbon, title=e(title),
                         paragraphs=paragraphs)
 
 
@@ -69,14 +77,39 @@ __all__ += ["render_document"]
 from ..static import RENDERED_DIR
 
 
-def document_url(article):
-    """Write the article's page, if it is new or changed, and return its
-    URL on the app's server."""
-    path, page = RENDERED_DIR / f"{article['id']}.html", render_document(article)
+from .translation import cached_translation, translate
+
+
+def _served(name, page):
+    """Write a page, if it is new or changed; its URL on the app's server."""
+    path = RENDERED_DIR / name
     if not path.exists() or path.read_text(encoding="utf-8") != page:
         RENDERED_DIR.mkdir(parents=True, exist_ok=True)
         path.write_text(page, encoding="utf-8")
-    return f"/app/static/rendered/{article['id']}.html"
+    return f"/app/static/rendered/{name}"
 
 
-__all__ += ["document_url"]
+def document_url(article):
+    """URL of the article's page, which links to its English translation
+    once there is one."""
+    english = cached_translation(article) is not None
+    return _served(f"{article['id']}.html", render_document(article, english_available=english))
+
+
+def english_url(article):
+    """URL of the page of the article's English translation, which must
+    have been made (translation.translate)."""
+    return _served(f"{article['id']}.en.html",
+                   render_document(article, english=cached_translation(article)))
+
+
+def reading_url(article, translator, always):
+    """URL of the page the PI opens: the English one for a French article
+    when they always want English, translated now if need be."""
+    if always and article["lang"] == "fr":
+        translate(translator, article)
+        return english_url(article)
+    return document_url(article)
+
+
+__all__ += ["document_url", "english_url", "reading_url"]

@@ -18,12 +18,13 @@ PLEIAS_DIR = PROJECT_DIR / "data" / "pleias"   # French issues of the case years
 GATED_TERMS_FILE = CASE_DIR / "gated_terms.yaml"
 ANSWER_KEY_FILE = CASE_DIR / "answer_key.yaml"     # loaded only by the judge and the output guard
 RENDERED_DIR = PROJECT_DIR / "static" / "rendered"     # documents opened in browser tabs
+TRANSLATION_DIR = PROJECT_DIR / "data" / "translations"  # English of French documents, for reading
 INVESTIGATIONS_DB = PROJECT_DIR / "data" / "investigations.sqlite"   # checkpoints, saved names
 PENDING_FILE = PROJECT_DIR / "data" / "pending.json"   # extracted articles waiting for review
 PROCESSED_FILE = PROJECT_DIR / "data" / "processed_pages.txt"   # page keys already extracted
 
 __all__ += ["PROJECT_DIR", "CASE_DIR", "INDEX_DIR", "AMERICAN_STORIES_DIR", "PLEIAS_DIR", "GATED_TERMS_FILE", "ANSWER_KEY_FILE",
-            "RENDERED_DIR", "INVESTIGATIONS_DB", "PENDING_FILE", "PROCESSED_FILE"]
+            "RENDERED_DIR", "TRANSLATION_DIR", "INVESTIGATIONS_DB", "PENDING_FILE", "PROCESSED_FILE"]
 
 ################################################################################
 ### Models by purpose, short names as keys of models.Models
