@@ -39,3 +39,20 @@ def test_saved_investigation_is_a_snapshot(context, tmp_path):
     save(graph, "t1", "case A")         # the same name replaces the snapshot
     assert _texts(graph, "saved:case A") == ["One", "First.", "Two", "Second."]
     assert saved_names(graph) == ["case A"]
+
+
+def test_change_by_the_pi_holds_in_the_next_turn(context):
+    from hi.tools.casebook import document_change
+    from test_agent import call, calls
+    doc = "aaaa000000000001"
+    search = lambda n: calls(call("search_case_file", n, query="painting stolen"))
+    script = iter([search(1), AIMessage("Found it."), search(2), AIMessage("Searched again.")])
+    graph = build_graph(ScriptedModel(messages=script), checkpointer=checkpointer())
+    config = {"configurable": {"thread_id": "t"}}
+    state = graph.invoke({"messages": [HumanMessage("Search.")]}, config, context=context)
+    graph.update_state(config, {"casebook": document_change(state, doc, "dismissed", "a rumour")},
+                       as_node="input_guard")
+    state = graph.invoke({"messages": [HumanMessage("Again.")]}, config, context=context)
+    last_search = [m.text for m in state["messages"] if m.type == "tool"][-1]
+    assert f"[doc:{doc}]" not in last_search and state["messages"][-1].text == "Searched again."
+    assert state["casebook"]["documents"][doc]["status"] == "dismissed"

@@ -63,36 +63,88 @@ def _new_id(prefix, runtime):
     return prefix + hashlib.sha1(runtime.tool_call_id.encode()).hexdigest()[:4]
 
 
-def _turn(runtime):
+def turn_number(messages):
     """Number of the current turn: the PI's messages so far."""
-    return sum(isinstance(m, HumanMessage) for m in runtime.state["messages"])
+    return sum(isinstance(m, HumanMessage) for m in messages)
+
+
+def _turn(runtime):
+    return turn_number(runtime.state["messages"])
+
+
+def find_entry(casebook, entry_id):
+    """(section, entry) of an ID in the casebook, or (None, None)."""
+    section = _SECTIONS.get(entry_id[:1])
+    entry = casebook.get(section, {}).get(entry_id)
+    return (section, entry) if entry else (None, None)
 
 
 def _entry(runtime, entry_id):
-    """(section, entry) of an ID in the casebook, or (None, None)."""
-    section = _SECTIONS.get(entry_id[:1])
-    entry = runtime.state.get("casebook", {}).get(section, {}).get(entry_id)
-    return (section, entry) if entry else (None, None)
+    return find_entry(runtime.state.get("casebook", {}), entry_id)
 
 
 def _missing(runtime, ids):
     return [i for i in ids if _entry(runtime, i)[1] is None]
 
 
-def _not_retrieved(runtime, doc_id):
+def not_retrieved(state, doc_id):
     """Refusal if no search of this investigation returned the document."""
-    if doc_id not in runtime.state.get("retrieved_doc_ids", set()):
+    if doc_id not in state.get("retrieved_doc_ids", set()):
         return f"Document {doc_id} was not returned by any search in this investigation."
     return None
 
 
-def _quote_refusal(runtime, doc_id, quote):
+def quote_refusal(state, articles, doc_id, quote):
     """Refusal unless the quote comes from a document a search returned."""
-    if refusal := _not_retrieved(runtime, doc_id):
+    if refusal := not_retrieved(state, doc_id):
         return refusal
-    if not quote_found(quote, runtime.context.index.articles[doc_id]["text"]):
+    if not quote_found(quote, articles[doc_id]["text"]):
         return f"The quote is not in document {doc_id}: copy it exactly."
     return None
+
+
+def _not_retrieved(runtime, doc_id):
+    return not_retrieved(runtime.state, doc_id)
+
+
+def _quote_refusal(runtime, doc_id, quote):
+    return quote_refusal(runtime.state, runtime.context.index.articles, doc_id, quote)
+
+
+### Changes shared by the tools and the UI's buttons: a casebook delta
+### for the merge_by_id reducer, and other state changes
+
+
+def evidence_change(section, entry_id, doc_id, quote, stance, note):
+    evidence = {"doc_id": doc_id, "quote": quote, "stance": stance, "note": note}
+    return {section: {entry_id: {"evidence": [evidence]}}}
+
+
+def status_change(state, entry_id, status, reason):
+    """(casebook delta, other changes) of an existing entry's new status;
+    a conjecture that is no longer open loses the focus."""
+    section, entry = find_entry(state.get("casebook", {}), entry_id)
+    change = { "turn": turn_number(state["messages"]), "change": f"{entry['status']} → {status}",
+               "reason": reason }
+    other = ( {"active_conjecture": None}
+              if state.get("active_conjecture") == entry_id and status != "open" else {} )
+    return {section: {entry_id: {"status": status, "history": [change]}}}, other
+
+
+def document_status(casebook, doc_id):
+    return casebook.get("documents", {}).get(doc_id, {}).get("status")
+
+
+def document_change(state, doc_id, status, reason):
+    """Casebook delta of a document dismissed or restored."""
+    old = document_status(state.get("casebook", {}), doc_id)
+    change = { "turn": turn_number(state["messages"]),
+               "change": f"{old} → {status}" if old else status, "reason": reason }
+    return {"documents": {doc_id: {"doc_id": doc_id, "status": status, "history": [change]}}}
+
+
+__all__ += ["turn_number", "find_entry", "not_retrieved", "quote_refusal", "evidence_change",
+            "status_change", "document_status", "document_change"]
 
 
 def _update(runtime, text, casebook=None, **state):
@@ -155,9 +207,8 @@ def add_evidence(entry_id: str, doc_id: str, quote: str, stance: Literal["for", 
         return f"Unknown conjecture or suspect: {entry_id}."
     if refusal := _quote_refusal(runtime, doc_id, quote):
         return refusal
-    evidence = {"doc_id": doc_id, "quote": quote, "stance": stance, "note": note}
     return _update(runtime, f"Evidence added to {entry_id}.",
-                   {section: {entry_id: {"evidence": [evidence]}}})
+                   evidence_change(section, entry_id, doc_id, quote, stance, note))
 
 
 @tool
@@ -172,12 +223,8 @@ def set_status(entry_id: str, status: Literal["open", "supported", "rejected", "
         return f"Unknown conjecture or suspect: {entry_id}."
     if status not in _STATUSES[section]:
         return f"{entry_id} can only be: {', '.join(_STATUSES[section])}."
-    change = {"turn": _turn(runtime), "change": f"{entry['status']} → {status}", "reason": reason}
-    ### a conjecture that is no longer open loses the focus
-    state = ( {"active_conjecture": None}
-              if runtime.state.get("active_conjecture") == entry_id and status != "open" else {} )
-    return _update(runtime, f"{entry_id} is now {status}.",
-                   {section: {entry_id: {"status": status, "history": [change]}}}, **state)
+    casebook, other = status_change(runtime.state, entry_id, status, reason)
+    return _update(runtime, f"{entry_id} is now {status}.", casebook, **other)
 
 
 @tool
@@ -241,14 +288,12 @@ def dismissed_ids(casebook):
 
 
 def _document_status(runtime, doc_id):
-    return runtime.state.get("casebook", {}).get("documents", {}).get(doc_id, {}).get("status")
+    return document_status(runtime.state.get("casebook", {}), doc_id)
 
 
 def _document_change(runtime, doc_id, status, reason):
-    old = _document_status(runtime, doc_id)
-    change = {"turn": _turn(runtime), "change": f"{old} → {status}" if old else status, "reason": reason}
     return _update(runtime, f"Document {doc_id} {status}.",
-                   {"documents": {doc_id: {"doc_id": doc_id, "status": status, "history": [change]}}})
+                   document_change(runtime.state, doc_id, status, reason))
 
 
 @tool

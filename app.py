@@ -1,7 +1,8 @@
 """Whodunit: uv run streamlit run app.py
 
 Pages (st.navigation): the investigation, a chat with the operative and
-the documents its searches found; more pages come in step 12. In the
+the documents its searches found, with Dismiss and + Evidence; the
+casebook, with the evidence board, the timeline and dismissed documents. In the
 sidebar: new, saved and continued investigations, the Hint and Verdict
 buttons, the model and the running cost. The graph's checkpointer, a
 SQLite database, holds the conversations and casebooks; session_state
@@ -22,6 +23,8 @@ from hi.llm import total_cost
 from hi.models import Models
 from hi.static import INVESTIGATIONS_DB, OPERATIVE_MODEL
 from hi.ui.documents import document_url
+from hi.tools.casebook import dismissed_ids
+from hi.ui.casebook import casebook_page, document_actions
 from hi.ui.investigations import resume, save, saved_names
 from hi.ui.look import APP_CSS
 
@@ -171,8 +174,11 @@ def investigation_page(graph, state, config, context):
     chat, documents = st.columns([2, 1])
     with documents:
         st.subheader("Documents found")
+        dismissed = dismissed_ids(state.get("casebook", {}))
         for doc_id in _found(messages, retrieved):
-            st.markdown(_document_line(articles[doc_id]))
+            st.markdown(_document_line(articles[doc_id]) + (" · *dismissed*" if doc_id in dismissed else ""))
+            if doc_id not in dismissed:
+                document_actions(graph, state, config, context, doc_id)
     with chat:
         box = st.container(height=600)
         with box:
@@ -203,7 +209,9 @@ def main():
     st.sidebar.caption(f"Cost so far: {total_cost(state.get('costs', {}))}")
     investigation = st.Page(partial(investigation_page, graph, state, config, context),
                             title="Investigation", url_path="investigation", default=True)
-    page = st.navigation([investigation])
+    casebook = st.Page(partial(casebook_page, graph, state, config, context),
+                       title="Casebook", url_path="casebook")
+    page = st.navigation([investigation, casebook])
     ### a Hint or Verdict is answered in the chat
     if "request" in st.session_state and page.title != investigation.title:
         st.switch_page(investigation)
