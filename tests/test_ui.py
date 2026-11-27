@@ -74,3 +74,13 @@ def test_report_resolves_citations_and_holds_the_casebook():
     assert "**Operative:** Stolen [The Sun, 1911-08-23 · doc:aaaa000000000001]." in text
     assert "### C1 (open)" in text and "Rapport, 1911-11-04, reconstructed" in text
     assert "## Verdict" not in text
+
+
+def test_graph_dot_has_every_node_and_the_operative_cluster():
+    from hi.ui.behind import graph_dot
+    graph = build_graph(ScriptedModel(messages=iter([])))
+    dot = graph_dot(graph)
+    for node in ("input_guard", "router", "judge", "hint", "output_guard", "safe_fallback",
+                 "operative:model", "operative:tools"):
+        assert f'"{node}"' in dot
+    assert "subgraph cluster_operative" in dot and '"router" -> "judge" [style=dashed];' in dot

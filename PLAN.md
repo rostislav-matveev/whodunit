@@ -840,7 +840,12 @@ reasoning level (from `models.py`), running cost (from `Pricing`), the
    network call (not `draw_mermaid_png`, which sends the graph to
    mermaid.ink). The same DOT is rendered once to **`docs/graph.png`**
    for the README with Graphviz's `dot -Tpng` (needs Graphviz installed
-   only to regenerate it); the PNG is committed.
+   only to regenerate it: `uv run python -m hi.ui.behind`); the PNG is
+   committed. The page also lists each turn's tool calls with their
+   results and the cost of the operative's calls per turn, the other
+   calls (query translation, output guard, judge) together. Guard
+   decisions go to the log; the page shows only the current turn's
+   rewrites.
 
 ### Look
 

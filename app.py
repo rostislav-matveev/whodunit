@@ -3,7 +3,8 @@
 Pages (st.navigation): the investigation, a chat with the operative and
 the documents its searches found, with Dismiss and + Evidence; the
 casebook, with the evidence board, the timeline and dismissed documents;
-the case file, the briefing and all documents found. Export gives the
+the case file, the briefing and all documents found; behind the scenes,
+the graph, tool calls and cost per turn. Export gives the
 investigation as a Markdown report. In the
 sidebar: new, saved and continued investigations, the Hint and Verdict
 buttons, the model and the running cost. The graph's checkpointer, a
@@ -30,6 +31,7 @@ from hi.models import Models
 from hi.static import CASE_DIR, INVESTIGATIONS_DB, OPERATIVE_MODEL
 from hi.ui.documents import document_url
 from hi.tools.casebook import dismissed_ids
+from hi.ui.behind import behind_page
 from hi.ui.case_file import case_file_page
 from hi.ui.casebook import casebook_page, document_actions
 from hi.ui.export import report
@@ -241,7 +243,8 @@ def main():
                        title="Casebook", url_path="casebook")
     case_file = st.Page(partial(case_file_page, state, context, _briefing()),
                         title="Case file", url_path="case-file")
-    page = st.navigation([investigation, casebook, case_file])
+    behind = st.Page(partial(behind_page, graph, state), title="Behind the scenes", url_path="behind")
+    page = st.navigation([investigation, casebook, case_file, behind])
     ### a Hint or Verdict is answered in the chat
     if "request" in st.session_state and page.title != investigation.title:
         st.switch_page(investigation)
