@@ -39,7 +39,8 @@ from langgraph.types import Command
 
 from ..retrieval.gating import undiscovered_in
 from ..static import MAX_GUARD_ATTEMPTS
-from .guards import LEAK_FEEDBACK, input_refusal, reply_problems, states_secret
+from .guards import (LEAK_FEEDBACK, REFUSALS, input_check, input_refusal, reply_problems,
+                     states_secret)
 from .judge import load_answer_key, next_hint, secrets, verdict, verdict_text
 from .operative import this_turn
 
@@ -47,13 +48,34 @@ FALLBACK = ("The operative had a bit too much to drink last night and is mumblin
             "incoherently. Try putting the question another way.")
 
 
-def input_guard(state) -> Command[Literal["router", "__end__"]]:
-    """Refuse obvious misuse in character; otherwise start the turn
-    with fresh guard counters."""
-    if refusal := input_refusal(state["messages"][-1].text):
+def _input_model_check(state, runtime, text):
+    """(refusal or None, costs) of the guard model's look at the PI's
+    message: not for the Hint and Verdict buttons, which send fixed text,
+    nor without a guard model; a failed check lets the message pass (the
+    checks on tool calls and replies still stand)."""
+    if state.get("request") or runtime.context.guard is None:
+        return None, {}
+    try:
+        kind, costs = input_check(runtime.context.guard, text)
+    except Exception as e:
+        _msg.warning(f"input check failed, message passed: {e!r}")
+        return None, {}
+    return REFUSALS.get(kind), costs
+
+
+def input_guard(state, runtime) -> Command[Literal["router", "__end__"]]:
+    """Refuse misuse in character: by rules, then with the guard model;
+    otherwise start the turn with fresh guard counters."""
+    text = state["messages"][-1].text
+    refusal, costs = input_refusal(text), {}
+    if refusal is None:
+        refusal, costs = _input_model_check(state, runtime, text)
+    if refusal:
         _msg.info("input refused")
-        return Command(update={"messages": [AIMessage(refusal)], "request": None}, goto=END)
-    return Command(update={"guard_attempts": 0, "guard_feedback": None}, goto="router")
+        return Command(update={"messages": [AIMessage(refusal)], "request": None, "costs": costs},
+                       goto=END)
+    return Command(update={"guard_attempts": 0, "guard_feedback": None, "costs": costs},
+                   goto="router")
 
 
 def router(state) -> Command[Literal["operative", "judge", "hint"]]:

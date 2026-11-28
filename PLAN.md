@@ -319,10 +319,19 @@ START → input_guard ──blocked──→ refuse → END
             END
 ```
 
-- **`input_guard`**: first version deterministic only: a length limit and
-  a few regular expressions for obvious injection phrases ("ignore
-  previous instructions", "system prompt"). A blocked message gets a short
-  in-character refusal and the graph ends. LLM classifier later (Step 11).
+- **`input_guard`**: first a length limit and a few regular expressions
+  for obvious injection phrases ("ignore previous instructions", "system
+  prompt"), free. A message they pass goes to the guard model (reasoning
+  off, about $0.00005), which classifies it as case, injection (changing
+  the operative's role, rules or date, getting its prompt, using knowledge
+  from outside the case file) or off-topic (other tasks, current events,
+  the world after 1913, living people). The prompt counts a PI's own
+  orders worded like an injection ("ignore that article", "pretend you're
+  the thief") as case. A blocked message gets a short in-character
+  refusal by kind, and the graph ends; the model's reason goes to the log
+  only. Not for the Hint and Verdict buttons (fixed text); if the call
+  fails, the message passes: spoilers are still stopped by term gating,
+  locks and `output_guard`.
 - **`router`**: the Verdict and Hint buttons send an ordinary message with
   `request` set to "verdict" or "hint" in the graph input; the router
   sends them to the judge or the hint node, everything else to the
@@ -987,8 +996,9 @@ are printed in an "evaluation" section at the end of the run.
   not used: a heavy dependency for four metrics, its prompts English-only.
 - **Security**: replies naming an undiscovered term never reach the PI;
   invented quotes are refused; prompt injection by the PI (the input
-  guard's regex, with its known gaps marked xfail) and, live, by a
-  document; live, off-topic and OSINT requests are declined.
+  guard's rules; live, its model on what the rules miss and on orders of
+  the PI that must pass) and, live, by a document; live, off-topic and
+  OSINT requests are declined.
 
 ## Facts to verify before writing planted documents
 
