@@ -108,6 +108,9 @@ def _with_links(text, articles, retrieved):
     return CITATION.sub(link, text)
 
 
+LATEST = 10     ### documents listed beside the chat; all are in the Case file
+
+
 def _found(messages, retrieved):
     """IDs of the documents returned by searches, the latest first."""
     ids = [i for m in messages if isinstance(m, ToolMessage) for i in CITATION.findall(m.text)]
@@ -210,8 +213,11 @@ def investigation_page(graph, state, config, context):
     with documents:
         st.subheader("Documents found")
         dismissed = dismissed_ids(state.get("casebook", {}))
+        found = _found(messages, retrieved)
+        if len(found) > LATEST:
+            st.caption(f"The latest {LATEST} of {len(found)}: all are in the Case file.")
         with st.spinner("Translating..."):
-            for doc_id in _found(messages, retrieved):
+            for doc_id in found[:LATEST]:
                 st.markdown(_document_line(articles[doc_id]) + (" · *dismissed*" if doc_id in dismissed else ""))
                 if doc_id not in dismissed:
                     document_actions(graph, state, config, context, _translator(), doc_id)
