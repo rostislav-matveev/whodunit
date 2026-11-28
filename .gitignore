@@ -32,8 +32,9 @@ htmlcov/
 Private/
 [tT][mM][pP]*
 
-# Generated data: chunks, vector index
-data/
+# Generated data; the index is kept, so a clone runs without rebuilding it
+data/*
+!data/index/
 
 # Documents rendered for browser tabs
 static/rendered/
