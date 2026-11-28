@@ -28,9 +28,9 @@ APP_CSS = font_faces("/app/static") + """
     background: url("/app/static/backgrounds/Investigator_Desk.png") center / cover fixed; }
 [data-testid="stHeader"], [data-testid="stBottom"] > div { background: transparent; }
 [data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] {
-    background: rgba(246, 239, 220, 0.9); box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
+    background: rgba(246, 239, 220, 0.7); box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
 [data-testid="stMainBlockContainer"] { margin: 2rem 3rem 0; border-radius: 6px 6px 0 0; }
 [data-testid="stBottomBlockContainer"] { margin: 0 3rem 1rem; border-radius: 0 0 6px 6px; }
-[data-testid="stSidebar"] { background: rgba(246, 239, 220, 0.95); }
+[data-testid="stSidebar"] { background: rgba(246, 239, 220, 0.7); }
 h1, h2, h3 { font-family: "Bodoni Moda", serif !important; }
 """
