@@ -83,8 +83,9 @@ from evidence, we plant a chain of reconstructed documents (below).
   own metadata. The cut-off check therefore also drops any real article
   containing a variant of the thief's name.
 - All 1911–1913 press is public domain, so the articles (raw and cleaned
-  text) are committed to the repository. Keep a source list (title, date,
-  page, URL) in the README.
+  text) are committed to the repository. The source list (date,
+  newspaper, page, headline, URL) is `docs/SOURCES.md`, generated from
+  the index; reconstructed documents are left out of it.
 - **No scans are stored.** We reuse the archives' own page-level OCR.
 - **Cut-out and cleaning in one LLM pass** (`openai/gpt-4.1-mini`,
   temperature 0): from a ±2.5k-token window around keyword hits, extract
@@ -217,8 +218,9 @@ the previous one.
   anachronisms, and make sure nothing contradicts the real documents.
 - **Mark them openly**: `synthetic: true` in metadata, a separate folder
   (`cases/mona_lisa/sources/planted/`), a "reconstructed" badge on
-  citations in the UI, a reveal at the end, and a note in the README for
-  the reviewer. Since all documents are shown as typeset text, the badge
+  citations in the UI, a reveal at the end, and a note for the reviewer
+  in `EVALUATORS.md` (the README only says that some documents are
+  reconstructed). Since all documents are shown as typeset text, the badge
   is essential; a different style (e.g. typewriter type on plain paper
   for police memos) helps too.
 
@@ -714,8 +716,12 @@ New dependencies: `docling`, `sentence-transformers`, `bm25s`,
 ## Project layout
 
 ```
-PLAN.md, CLAUDE.md, 125.md (brief), README.md, models.json, .env (ignored)
-docs/graph.png              picture of the LangGraph graph, for the README
+PLAN.md, CLAUDE.md, 125.md (brief), models.json, .env (ignored)
+README.md                   for players, spoiler-free, in the voice of 1913
+EVALUATORS.md               for reviewers: requirements, design, evaluation, solution
+docs/graph.png              picture of the LangGraph graph, for EVALUATORS.md
+docs/screenshot.png         the Investigation page, for the README
+docs/SOURCES.md             the real documents, with links
 static/backgrounds/         desk and newspaper-paper backgrounds
 static/fonts/               Bodoni Moda, Old Standard TT and their OFL licences
 cases/mona_lisa/
@@ -783,8 +789,9 @@ Thin end-to-end slice first, then deepen.
 
 **Phase D: polish (about 3 h)**
 
-13. Evaluation suite and security tests; README with source list and
-    planted-document note.
+13. Evaluation suite and security tests; README for players (spoiler-
+    free), EVALUATORS.md for reviewers (with the solution),
+    docs/SOURCES.md.
 14. Optional: voice input.
 
 ## Interaction design
@@ -848,7 +855,7 @@ reasoning level (from `models.py`), running cost (from `Pricing`), the
    `st.graphviz_chart`, in the browser, with no new dependency and no
    network call (not `draw_mermaid_png`, which sends the graph to
    mermaid.ink). The same DOT is rendered once to **`docs/graph.png`**
-   for the README with Graphviz's `dot -Tpng` (needs Graphviz installed
+   for EVALUATORS.md with Graphviz's `dot -Tpng` (needs Graphviz installed
    only to regenerate it: `uv run python -m hi.ui.behind`); the PNG is
    committed. The page also lists each turn's tool calls with their
    results and the cost of the operative's calls per turn, the other
