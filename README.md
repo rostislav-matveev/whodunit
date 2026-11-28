@@ -21,7 +21,8 @@ detail that nobody at the time followed up.
 
 **For the gentlemen and ladies of the examining board:** the workings of
 the machine, its evaluation, and the solution of the case are set out in
-[EVALUATORS.md](EVALUATORS.md). Be warned that it gives the game away.
+[EVALUATORS.md](EVALUATORS.md). Be warned that it contains spoilers and 
+gives the game away.
 
 ## How the game is played
 
@@ -72,12 +73,12 @@ repository:
 ```bash
 uv sync
 echo "OPENROUTER_API_KEY=sk-or-..." > .env
-uv run streamlit run app.py
+whodunit
 ```
 
 The first start downloads the embedding model
-(`Qwen/Qwen3-Embedding-0.6B`, about 1.2 GB) from Hugging Face, which takes
-a few minutes on a slow line; later starts take a few seconds. The search index of the case is
+(`Qwen/Qwen3-Embedding-0.6B`, about 1.2 GB) from Hugging Face, which may take
+a few minutes; later starts take a few seconds. The search index of the case is
 in the repository (`data/index/`), so nothing else needs building.
 Investigations are kept in `data/investigations.sqlite`.
 
