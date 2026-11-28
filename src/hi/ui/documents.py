@@ -105,10 +105,15 @@ def english_url(article):
 
 def reading_url(article, translator, always):
     """URL of the page the PI opens: the English one for a French article
-    when they always want English, translated now if need be."""
+    when they always want English, translated now if need be. If the
+    translation fails (e.g. the model's answer is not valid JSON), the
+    French page: reading must never stop the investigation."""
     if always and article["lang"] == "fr":
-        translate(translator, article)
-        return english_url(article)
+        try:
+            translate(translator, article)
+            return english_url(article)
+        except Exception as e:
+            _msg.warning(f"translation of {article['id']} failed: {e!r:.300}")
     return document_url(article)
 
 

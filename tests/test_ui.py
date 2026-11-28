@@ -120,3 +120,20 @@ def test_translation_is_cached_per_text_and_linked(tmp_path, monkeypatch):
     assert "Machine translation" in english and "English 1." in english and 'lang="en"' in english
     assert documents.reading_url(article, model, always=True).endswith(".en.html")
     assert documents.reading_url(article, model, always=False).endswith("01.html")
+
+
+class BrokenTranslator(Translator):
+    """A translation model whose answer cannot be parsed."""
+    def invoke(self, messages):
+        raise ValueError("Invalid JSON: EOF while parsing an object")
+
+
+def test_failed_translation_falls_back_to_the_french_page(tmp_path, monkeypatch):
+    import hi.ui.documents as documents
+    import hi.ui.translation as translation
+    monkeypatch.setattr(translation, "TRANSLATION_DIR", tmp_path / "translations")
+    monkeypatch.setattr(documents, "RENDERED_DIR", tmp_path / "rendered")
+    article = { "id": "aaaa000000000002", "label": "Le Matin", "date": "1911-08-24", "page": 1,
+                "url": None, "lang": "fr", "synthetic": False, "title": "Le vol", "text": "Un texte." }
+    assert documents.reading_url(article, BrokenTranslator(), always=True).endswith("02.html")
+    assert translation.cached_translation(article) is None    # nothing cached, so it is tried again

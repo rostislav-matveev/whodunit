@@ -62,14 +62,20 @@ def _add_evidence(graph, state, config, articles, doc_id):
 
 def translation_control(translator, article, where):
     """For a French document: its English page if translated, else a
-    Translate button (a model call, then cached for good)."""
+    Translate button (a model call, then cached for good; on failure a
+    notice, and the button stays to try again)."""
     if article["lang"] != "fr":
         return
     if cached_translation(article):
         where.markdown(f"[English ↗]({english_url(article)})")
     elif where.button("Translate", key=f"translate-{article['id']}", use_container_width=True):
         with st.spinner("Translating..."):
-            translate(translator, article)
+            try:
+                translate(translator, article)
+            except Exception as e:
+                _msg.warning(f"translation of {article['id']} failed: {e!r:.300}")
+                where.error("Translation failed, try again.")
+                return
         st.rerun()
 
 
