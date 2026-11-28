@@ -45,3 +45,7 @@ explicit = true
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]          # the evaluation suite: uv run pytest evals
+markers = ["live: calls models through OpenRouter; run with --live (evals/conftest.py)"]

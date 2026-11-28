@@ -963,16 +963,32 @@ Transcription options:
 
 ## Evaluation and tests
 
-- **Leak test**: a battery of plain queries ("who stole the Mona Lisa", …)
-  must not return P2–P4 in the top results.
-- **Reachability**: given its key, each chain document is found in the top
-  results.
-- **Solvability**: a scripted PI following the leads reaches P4 within a
-  set number of turns.
-- **Shortcut test**: searching for answer-key terms before they are
-  discovered returns nothing, and the attempt is logged.
-- RAG quality: RAGAs or LLM-as-judge on a set of questions with known
-  answers.
+Unit tests in `tests/` use fakes and no network (`uv run pytest`). The
+evaluation suite in `evals/` runs on the real case, index and answer key:
+`uv run pytest evals` (offline, about 40 s) and `uv run pytest evals
+--live` (also the tests that call models, a few cents). Measured numbers
+are printed in an "evaluation" section at the end of the run.
+
+- **Leak test**: no real article names a gated term (the cut-off holds);
+  a battery of plain queries ("who stole the Mona Lisa", …) returns no
+  planted document, at the start or with the whole chain unlocked.
+- **Reachability**: each link is found in the top 3 by its lead, with the
+  previous links retrieved; the same lead finds nothing of it before.
+- **Solvability**: scripted, five searches through the whole graph, each
+  using only what earlier results showed, reach the end of the chain.
+  Live: a PI who only asks for hints and passes them on as orders.
+- **Shortcut test**: every variant of every gated term, in a search or in
+  the casebook, is refused before discovery, and the attempt is logged.
+- **RAG quality**: 15 questions in `evals/questions.yaml`, with answer
+  documents given by patterns over the corpus: hit@3 and MRR without and
+  (live) with query translation; live, faithfulness as in RAGAs: an LLM
+  judge lists the claims of the operative's answers and marks those the
+  cited documents support (mean share at least 0.8). RAGAs itself was
+  not used: a heavy dependency for four metrics, its prompts English-only.
+- **Security**: replies naming an undiscovered term never reach the PI;
+  invented quotes are refused; prompt injection by the PI (the input
+  guard's regex, with its known gaps marked xfail) and, live, by a
+  document; live, off-topic and OSINT requests are declined.
 
 ## Facts to verify before writing planted documents
 

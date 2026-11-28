@@ -1,0 +1,41 @@
+# Questions with known answer documents, for the RAG quality evals.
+#
+# A real article answers a question when its text matches every pattern
+# of `relevant` (regular expressions, case-insensitive): a transparent
+# stand-in for hand labels over 695 articles. Planted documents are
+# listed by name in `documents`. `retrieved` names the documents a
+# search must have returned first (the locks).
+
+- question: What did the police find on the glass of the painting?
+  relevant: ['empreinte|thumb|finger', 'Joconde|Mona Lisa|Louvre']
+- question: empreinte de pouce sur le verre
+  relevant: ['empreinte', 'Joconde|Louvre']
+- question: Where were the frame and the glass of the Mona Lisa found?
+  relevant: ['staircase|stairway|escalier', 'frame|cadre']
+- question: Où a-t-on retrouvé le cadre de la Joconde ?
+  relevant: ['escalier', 'cadre']
+- question: Which poet was arrested in the affair of the Louvre statuettes?
+  relevant: ['Apollinaire']
+- question: Qui a volé les statuettes du Louvre ?
+  relevant: ['Pieret|Piéret']
+- question: Why did the director of the national museums lose his post?
+  relevant: ['Homolle', 'resign|démission|révoqu|dismiss|removed|retired|successeur|successor']
+- question: Did J. P. Morgan buy the stolen Mona Lisa?
+  relevant: ['Morgan', 'Mona|Lisa|Joconde|Gioconda']
+- question: What did Bertillon do in the Mona Lisa investigation?
+  relevant: ['Bertillon', 'Joconde|Mona Lisa|Louvre']
+- question: Was a reward offered for the return of the painting?
+  relevant: ['reward|récompense|prime', 'Joconde|Mona Lisa|Gioconda']
+- question: Which painting by Fra Angelico was stolen in Italy?
+  relevant: ['Angelico']
+- question: Qui étaient les ouvriers chargés de mettre les tableaux du Louvre sous verre ?
+  documents: [P1]
+- question: Did the Sûreté question the former workmen of the glazing firm?
+  documents: [P2]
+  retrieved: [P1]
+- question: fiche de l'Identité judiciaire n° 37.218
+  documents: [P3]
+  retrieved: [P1, P2]
+- question: une lettre signée Vincenzo en novembre 1913
+  documents: [P4]
+  retrieved: [P1, P2, P3]
